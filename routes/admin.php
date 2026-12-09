@@ -19,6 +19,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('can:manage-users')->group(function(){
             Route::prefix('importer')->name('importer.')->controller(\App\Http\Controllers\Admin\ImporterController::class)->group(function(){
                 Route::get('/','index')->name('index');
+                Route::get('/website/catalog',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'index'])->name('website.catalog');
+                Route::post('/website/catalog/start',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'start'])->middleware('throttle:3,1,importer-catalog-start-')->name('website.catalog.start');
+                Route::post('/website/catalog/cancel',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'cancel'])->middleware('throttle:3,1,importer-catalog-cancel-')->name('website.catalog.cancel');
                 Route::get('/website',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'index'])->name('website');
                 Route::post('/website/browse',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'browse'])->middleware('throttle:5,1,importer-website-browse-')->name('website.browse');
                 Route::post('/website/series',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'series'])->middleware('throttle:5,1,importer-website-series-')->name('website.series');

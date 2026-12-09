@@ -11,7 +11,7 @@
 </ul></div>
 @endif
 <div class="card" style="margin-bottom:18px">
-<h2>Website</h2>
+<div class="toolbar"><h2>Website</h2><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$provider]) }}">Catalog discovery jobs</a></div>
 <div class="form-actions">
 @foreach($providers as $id=>$name)
 <a class="btn {{ $provider===$id?'':'secondary' }}" href="{{ route('admin.importer.website',['provider'=>$id]) }}">{{ $name }}</a>

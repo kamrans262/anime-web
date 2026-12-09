@@ -20,7 +20,7 @@ final class WebsiteDiscovery
         $host=config('importer.websites.'.$provider.'.host');
         if(!is_string($host) || !str_starts_with($path,'/') || str_starts_with($path,'//')) throw new RuntimeException('Invalid website configuration.');
         // One document request per minute per provider, globally, including failures.
-        if(!Cache::add('donghua-web-discovery-'.$provider,1,60)) throw new RuntimeException('Website discovery cooldown active.');
+        if(!Cache::add('donghua-web-discovery-'.$provider,1,60)) throw new WebsiteCooldown('Website discovery cooldown active.');
         $robots=Cache::remember('donghua-web-robots-'.$host,600,fn()=>$this->transport->document('https://'.$host.'/robots.txt','text/plain'));
         if(!RobotsPolicy::allows($robots,$path)) throw new RuntimeException('Robots policy is unavailable or does not permit this path.');
         return [$this->transport->document('https://'.$host.$path,'text/html'),$host];

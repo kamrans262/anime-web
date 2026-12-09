@@ -134,4 +134,26 @@ HTML;
         $this->expectException(\RuntimeException::class);
         (new WebsiteCatalogParser())->episodes($html,'animecube.live','example-cube');
     }
+
+    public function test_catalog_discovery_job_deduplicates_and_stops_repeated_pages(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $html='<html><a href="/anime/example-series"><h2>Example Series</h2></a></html>';
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=1&order=update','text/html')->andReturn($html);
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=2&order=update','text/html')->andReturn($html);
+        $this->post(route('admin.importer.website.catalog.start'),['provider'=>'anime4i','pages'=>5])->assertRedirect();
+        $this->artisan('donghua:import-web-catalog')->assertSuccessful();
+        $this->assertDatabaseCount('import_website_candidates',1);
+        $this->assertDatabaseHas('import_website_crawls',['provider'=>'anime4i','status'=>'pending','pages_scanned'=>1]);
+        Cache::forget('donghua-web-discovery-anime4i');
+        $this->artisan('donghua:import-web-catalog')->assertSuccessful();
+        $this->assertDatabaseHas('import_website_crawls',['provider'=>'anime4i','status'=>'repeated','pages_scanned'=>1]);
+        $this->assertDatabaseCount('import_website_candidates',1);
+        $this->assertDatabaseCount('animes',0);
+        $this->assertDatabaseCount('import_catalogs',0);
+        $this->get(route('admin.importer.website.catalog',['provider'=>'anime4i']))->assertOk()->assertSee('Example Series');
+    }
 }
