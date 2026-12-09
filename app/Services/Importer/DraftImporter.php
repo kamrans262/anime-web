@@ -79,8 +79,8 @@ final class DraftImporter
                 $base=Str::limit(Str::slug($payload['title']) ?: 'donghua',180,'');
                 $slug=$base; $i=2;
                 // Existing slug or exact title is a mapping conflict, not a new anime.
-                if(Anime::where('slug',$base)->orWhere('title',$payload['title'])->exists())
-                    throw ValidationException::withMessages(['anime_id'=>'A matching anime already exists; select it instead.']);
+                if(Anime::where('slug',$base)->orWhere('title',$payload['title'])->exists() || (new AnimeMatcher())->suggestions($payload))
+                    throw ValidationException::withMessages(['anime_id'=>'A matching or potentially duplicate anime already exists; review and select it instead.']);
                 while(Anime::where('slug',$slug)->exists()) $slug=$base.'-'.$i++;
                 $anime=Anime::create(['title'=>$payload['title'],'slug'=>$slug,'original_title'=>$payload['original_title']??null,
                     'aliases'=>$payload['aliases']??null,'release_year'=>$payload['year']??null,'type'=>$payload['type'],

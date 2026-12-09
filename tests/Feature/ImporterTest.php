@@ -298,4 +298,84 @@ class ImporterTest extends TestCase
         $this->assertDatabaseCount('import_source_checks',2);
         $this->assertDatabaseCount('episode_sources',3);
     }
+
+    public function test_title_matching_detects_chinese_and_aliases_without_auto_mapping(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $anime=Anime::create(['title'=>'Different English Title','slug'=>'different-english-title','original_title'=>'仙逆','aliases'=>"Example Donghua\nXian Ni",'type'=>'series','status'=>'ongoing','is_published'=>false]);
+        $this->get(route('admin.importer.review',$catalog))->assertOk()->assertSee('Possible existing anime matches')->assertSee($anime->title);
+        $this->post(route('admin.importer.queue',$catalog),[
+            'target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1'
+        ])->assertSessionHasErrors('anime_id');
+        $this->assertDatabaseCount('animes',1);
+        $this->assertNull($catalog->fresh()->anime_id);
+        $matches=app(\App\Services\Importer\AnimeMatcher::class)->suggestions(['title'=>'仙逆','type'=>'series']);
+        $this->assertSame($anime->id,$matches[0]['id']);
+    }
+
+    public function test_range_selection_uses_source_season_and_excludes_previews(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $batch=$this->queue($catalog,'new',['all'=>'0','selection_mode'=>'range','range_season'=>'1','range_from'=>'2','range_to'=>'3']);
+        $this->assertSame(1,$batch->total);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseHas('episodes',['number'=>2]);
+        $this->assertDatabaseCount('episodes',1);
+        $catalog->refresh();
+        $this->post(route('admin.importer.queue',$catalog),[
+            'target'=>(string)$batch->anime_id,'digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1',
+            'selection_mode'=>'latest','range_season'=>'1'
+        ])->assertSessionHasErrors('episodes');
+    }
+
+    public function test_latest_selection_uses_date_not_highest_number(): void
+    {
+        $payload=['seasons'=>[['number'=>1,'episodes'=>[
+            ['number'=>8,'kind'=>'full','release_date'=>'2025-01-03'],
+            ['number'=>9,'kind'=>'full','release_date'=>'2025-01-02'],
+            ['number'=>10,'kind'=>'preview','release_date'=>'2025-01-04'],
+        ]]]];
+        $this->assertSame([['1:8'],false],\App\Services\Importer\EpisodeSelection::resolve($payload,['selection_mode'=>'latest','range_season'=>1]));
+    }
+
+    public function test_bulk_import_creates_multiple_draft_jobs_and_rejects_stale_review(): void
+    {
+        $this->actingAs($this->staff());
+        $one=$this->stage();
+        $snapshot=$this->snapshot();
+        $snapshot['animes'][0]['key']='example-two';
+        $snapshot['animes'][0]['title']='Second Example';
+        $this->post(route('admin.importer.stage'),['provider'=>'licensed','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasNoErrors();
+        $two=ImportCatalog::where('external_key','example-two')->firstOrFail();
+        $this->get(route('admin.importer.index',['provider'=>'all']))->assertOk()->assertSee('Second Example');
+        $this->get(route('admin.importer.bulk').'?'.http_build_query(['ids'=>[$one->id,$two->id]]))->assertOk()->assertSee('Second Example');
+        $items=[['id'=>$one->id,'digest'=>DraftImporter::digest($one),'target'=>'new'],['id'=>$two->id,'digest'=>str_repeat('a',64),'target'=>'new']];
+        $this->post(route('admin.importer.bulk.queue'),['items'=>$items,'numbering_confirmed'=>'1'])->assertSessionHasErrors('episodes');
+        $this->assertDatabaseCount('animes',0);
+        $items[1]['digest']=DraftImporter::digest($two);
+        $this->post(route('admin.importer.bulk.queue'),['items'=>$items,'numbering_confirmed'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseCount('animes',2);
+        $this->assertDatabaseCount('episodes',6);
+        $this->assertDatabaseCount('episode_sources',0);
+        $this->assertSame(0,Episode::published()->count());
+    }
+
+    public function test_scan_all_only_queues_configured_feeds_and_processes_one_per_run(): void
+    {
+        $this->actingAs($this->staff());
+        config(['importer.feeds.licensed.url'=>'https://catalog.example.org/feed.json','importer.feeds.licensed.authorized'=>true,
+            'importer.feeds.animexin.url'=>'https://catalog.example.org/second.json','importer.feeds.animexin.authorized'=>true]);
+        $this->post(route('admin.importer.scan-all'))->assertRedirect();
+        $this->post(route('admin.importer.scan-all'))->assertRedirect();
+        $this->assertDatabaseCount('import_scan_requests',2);
+        $this->mock(FeedTransport::class)->shouldReceive('get')->once()->with('https://catalog.example.org/second.json')->andReturn(json_encode($this->snapshot()));
+        $this->artisan('donghua:import-scan')->assertSuccessful();
+        $this->assertDatabaseCount('import_scan_requests',1);
+        $this->assertDatabaseCount('import_scans',1);
+        $this->assertDatabaseHas('import_scans',['provider'=>'animexin','status'=>'success']);
+        $this->assertDatabaseCount('animes',0);
+    }
 }

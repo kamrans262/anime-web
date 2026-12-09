@@ -14,12 +14,20 @@
 </ul></div>
 @endif
 <div class="card" style="margin-bottom:18px">
-<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$provider==='licensed'?'donghuastream':$provider]) }}">Browse permitted website</a></div>
+<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>in_array($provider,['licensed','all'],true)?'donghuastream':$provider]) }}">Browse permitted website</a></div>
 <div class="form-actions">
+<a class="btn {{ $provider==='all'?'':'secondary' }}" href="{{ route('admin.importer.index',['provider'=>'all']) }}">All sources</a>
 @foreach($providers as $key=>$name)
 <a class="btn {{ $provider===$key?'':'secondary' }}" href="{{ route('admin.importer.index',['provider'=>$key]) }}">{{ $name }}</a>
 @endforeach
 </div>
+@if($enabledFeeds->isNotEmpty())
+<form method="post" action="{{ route('admin.importer.scan-all') }}" style="margin-top:16px">
+@csrf
+<button class="btn secondary">Scan all configured feeds ({{ $enabledFeeds->count() }})</button>
+<small class="help">{{ $queuedScans->count() }} queued. One scan is processed per scheduler run.</small>
+</form>
+@endif
 @if($feedEnabled)
 <form method="post" action="{{ route('admin.importer.scan') }}" style="margin-top:16px">
 @csrf
@@ -30,6 +38,7 @@
 @else
 <p class="muted" style="margin-top:16px">Live scanning is not configured for this source. Stage an authorized snapshot or configure a permitted JSON catalog feed on the server.</p>
 @endif
+@if($provider!=='all')
 <details>
 <summary>Stage an authorized catalog snapshot</summary>
 <form method="post" action="{{ route('admin.importer.stage') }}">
@@ -40,12 +49,14 @@
 <button class="btn" type="submit">Stage catalog</button>
 </form>
 </details>
+@endif
 </div>
 <div class="card" style="margin-bottom:18px">
-<div class="toolbar"><h2>{{ $providers[$provider] }} catalog</h2>
+<div class="toolbar"><h2>{{ $providers[$provider]??'All sources' }} catalog</h2>
 <form method="get" class="inline-search" action="{{ route('admin.importer.index') }}"><input type="hidden" name="provider" value="{{ $provider }}"><input name="q" value="{{ $q }}" placeholder="Search catalog" aria-label="Search catalog"><button class="btn secondary">Search</button></form></div>
+<form method="get" id="bulk-review" action="{{ route('admin.importer.bulk') }}"><button class="btn secondary" type="submit">Review selected anime (up to 5)</button></form>
 @forelse($catalogs as $catalog)
-<div class="list-row"><div class="list-copy"><strong>{{ $catalog->title }}</strong><span class="muted">{{ $catalog->anime?'Mapped to '.$catalog->anime->title:'Not mapped' }} · Updated {{ $catalog->updated_at->diffForHumans() }}</span>
+<div class="list-row"><input form="bulk-review" type="checkbox" name="ids[]" value="{{ $catalog->id }}" aria-label="Select {{ $catalog->title }}"><div class="list-copy"><strong>{{ $catalog->title }}</strong><small class="muted">{{ $providers[$catalog->provider]??$catalog->provider }}</small><span class="muted">{{ $catalog->anime?'Mapped to '.$catalog->anime->title:'Not mapped' }} · Updated {{ $catalog->updated_at->diffForHumans() }}</span>
 @if($catalog->web_checked_at)
 <small class="muted">Website observation: {{ $catalog->web_checked_at->diffForHumans() }} · {{ str_replace('_',' ',$catalog->web_scan_status??'unknown') }}</small>
 @endif
@@ -83,7 +94,7 @@ S{{ $example['destination_season'] }} E{{ $example['destination_number'] }}@if(!
 </div>
 <div class="card" style="margin-bottom:18px"><h2>Recent feed scans</h2>
 @forelse($scans as $scan)
-<div class="list-row"><div class="list-copy"><strong>{{ ucfirst($scan->status) }} · {{ $scan->titles }} titles · {{ $scan->missing_episodes }} missing episodes · {{ $scan->unmapped_titles }} unmapped titles</strong><span class="muted">{{ $scan->created_at->diffForHumans() }} {{ $scan->message }}</span></div></div>
+<div class="list-row"><div class="list-copy"><strong>{{ $providers[$scan->provider]??$scan->provider }} · {{ ucfirst($scan->status) }} · {{ $scan->titles }} titles · {{ $scan->missing_episodes }} missing episodes · {{ $scan->unmapped_titles }} unmapped titles</strong><span class="muted">{{ $scan->created_at->diffForHumans() }} {{ $scan->message }}</span></div></div>
 @empty
 <div class="empty-state">No feed scans yet.</div>
 @endforelse

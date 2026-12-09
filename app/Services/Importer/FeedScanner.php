@@ -3,6 +3,7 @@ namespace App\Services\Importer;
 
 use App\Models\{ImportScan,ImportCatalog};
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 final class FeedScanner
 {
@@ -42,6 +43,25 @@ final class FeedScanner
                 return ImportScan::create(['provider'=>$provider,'status'=>'failed','message'=>'Feed unavailable or invalid; previous catalog retained.','created_by'=>$userId]);
             }
         } finally { $lock->release(); }
+    }
+
+    public function requestAll(int $userId): int
+    {
+        $count=0;
+        foreach(array_keys(CatalogSnapshot::PROVIDERS) as $provider) {
+            if(!$this->enabled($provider)) continue;
+            $count+=DB::table('import_scan_requests')->insertOrIgnore(['provider'=>$provider,'requested_by'=>$userId,'created_at'=>now()]);
+        }
+        return $count;
+    }
+
+    public function nextRequested(): ?object
+    {
+        foreach(DB::table('import_scan_requests')->orderBy('id')->get() as $request) {
+            if($this->enabled($request->provider)) return $request;
+            DB::table('import_scan_requests')->where('id',$request->id)->delete();
+        }
+        return null;
     }
 
     public function nextDue(): ?string

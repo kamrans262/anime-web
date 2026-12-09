@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\{Anime,ImportCatalog,ImportBatch,ImportScan};
-use App\Services\Importer\{CatalogSnapshot,DraftImporter,FeedScanner,NumberMapping};
+use App\Services\Importer\{CatalogSnapshot,DraftImporter,FeedScanner,NumberMapping,AnimeMatcher,EpisodeSelection};
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -14,10 +14,10 @@ class ImporterController extends Controller
     {
         $providers=CatalogSnapshot::PROVIDERS;
         $provider=$request->query('provider','donghuastream');
-        abort_unless(is_string($provider)&&isset($providers[$provider]),404);
+        abort_unless(is_string($provider)&&($provider==='all'||isset($providers[$provider])),404);
         $q=$request->query('q','');
         $q=is_string($q)?mb_substr(trim($q),0,100):'';
-        $catalogs=ImportCatalog::where('provider',$provider)->with('anime')
+        $catalogs=ImportCatalog::query()->when($provider!=='all',fn($b)=>$b->where('provider',$provider))->with('anime')
             ->when($q!=='',fn($b)=>$b->where('title','like','%'.$q.'%'))
             ->orderBy('title')->paginate(10)->withQueryString();
         $comparisons=[];
@@ -30,9 +30,17 @@ class ImporterController extends Controller
             }
         }
         $batches=ImportBatch::with('anime')->latest('id')->limit(15)->get();
-        $feedEnabled=$scanner->enabled($provider);
-        $scans=ImportScan::where('provider',$provider)->latest('id')->limit(10)->get();
-        return view('admin.importer.index',compact('providers','provider','q','catalogs','batches','feedEnabled','scans','comparisons'));
+        $feedEnabled=$provider!=='all' && $scanner->enabled($provider);
+        $enabledFeeds=collect(array_keys($providers))->filter(fn($p)=>$scanner->enabled($p))->values();
+        $scans=ImportScan::query()->when($provider!=='all',fn($b)=>$b->where('provider',$provider))->latest('id')->limit(10)->get();
+        $queuedScans=\Illuminate\Support\Facades\DB::table('import_scan_requests')->pluck('provider');
+        return view('admin.importer.index',compact('providers','provider','q','catalogs','batches','feedEnabled','scans','comparisons','enabledFeeds','queuedScans'));
+    }
+
+    public function scanAll(Request $r,FeedScanner $scanner)
+    {
+        $count=$scanner->requestAll($r->user()->id);
+        return redirect()->route('admin.importer.index',['provider'=>'all'])->with('success',$count.' new authorized feed scan requests queued. Disabled sources are not contacted.');
     }
 
     public function scan(Request $r,FeedScanner $scanner)
@@ -71,7 +79,8 @@ class ImporterController extends Controller
         }
         $digest=DraftImporter::digest($catalog);
         $summary=collect($rows)->countBy('status');
-        return view('admin.importer.review',compact('catalog','animes','target','rows','digest','summary','mapping'));
+        $suggestions=$catalog->anime?[]:(new AnimeMatcher())->suggestions($catalog->payload);
+        return view('admin.importer.review',compact('catalog','animes','target','rows','digest','summary','mapping','suggestions'));
     }
 
     public function queue(Request $r,ImportCatalog $catalog,DraftImporter $importer)
@@ -88,13 +97,18 @@ class ImporterController extends Controller
             'metadata_authorized'=>['nullable','boolean'],
             'append_sources'=>['nullable','boolean'],
             'metadata_only'=>['nullable','boolean'],
+            'selection_mode'=>['nullable',Rule::in(['manual','range','latest'])],
+            'range_season'=>['nullable','integer','between:1,999'],
+            'range_from'=>['nullable','integer','between:1,100000'],
+            'range_to'=>['nullable','integer','between:1,100000'],
             'numbering_confirmed'=>['accepted'],
         ]);
         $create=$d['target']==='new';
         if(!$create && (!ctype_digit($d['target']) || !Anime::whereKey($d['target'])->exists()))
             throw ValidationException::withMessages(['target'=>'Select a valid destination anime.']);
-        $batch=$importer->queue($catalog,$create?null:(int)$d['target'],$create,$d['episodes']??[],
-            $r->boolean('all'),$r->boolean('authorize_sources'),$r->user()->id,$d['digest'],$d['mapping']??[],$r->boolean('metadata_authorized'),$r->boolean('append_sources'),$r->boolean('metadata_only'));
+        [$selection,$all]=$r->boolean('metadata_only')?[[],false]:EpisodeSelection::resolve($catalog->payload,$d);
+        $batch=$importer->queue($catalog,$create?null:(int)$d['target'],$create,$selection,
+            $all,$r->boolean('authorize_sources'),$r->user()->id,$d['digest'],$d['mapping']??[],$r->boolean('metadata_authorized'),$r->boolean('append_sources'),$r->boolean('metadata_only'));
         return redirect()->route('admin.importer.batch',$batch)->with('success',$batch->total?'Draft import queued. The scheduler will process it in small batches.':'Anime and seasons created as drafts.');
     }
 

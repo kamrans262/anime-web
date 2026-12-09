@@ -27,6 +27,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('/alerts/read',[\App\Http\Controllers\Admin\ImportAlertController::class,'read'])->middleware('throttle:10,1')->name('alerts.read');
                 Route::get('/health',[\App\Http\Controllers\Admin\SourceHealthController::class,'index'])->name('health');
                 Route::post('/health/{source}',[\App\Http\Controllers\Admin\SourceHealthController::class,'check'])->middleware('throttle:4,1')->name('health.check');
+                Route::post('/scan-all','scanAll')->middleware('throttle:2,1')->name('scan-all');
+                Route::get('/bulk',[\App\Http\Controllers\Admin\BulkImportController::class,'review'])->name('bulk');
+                Route::post('/bulk',[\App\Http\Controllers\Admin\BulkImportController::class,'queue'])->middleware('throttle:3,1')->name('bulk.queue');
                 Route::post('/scan','scan')->middleware('throttle:2,1')->name('scan');
                 Route::post('/snapshot','stage')->middleware('throttle:4,1')->name('stage');
                 Route::get('/catalog/{catalog}','review')->name('review');

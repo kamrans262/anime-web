@@ -39,7 +39,7 @@ final class WebsiteDiscovery
     public function series(string $provider,string $slug): array
     {
         if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||in_array($slug,['list-mode','page','search'],true)) throw new RuntimeException('Invalid series identifier.');
-        $path='/anime/'.$slug.(in_array($provider,['anime4i','animecube'],true)?'':'/');
+        $path=($provider==='animexin'?'/':'/anime/').$slug.(in_array($provider,['anime4i','animecube'],true)?'':'/');
         [$html,$host]=$this->fetch($provider,$path);
         return $this->parser->episodes($html,$host,$slug);
     }

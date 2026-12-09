@@ -110,4 +110,13 @@ HTML;
         $this->post(route('admin.importer.stage'),['provider'=>'anime4i','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasErrors('snapshot');
         $this->assertDatabaseCount('import_catalogs',0);
     }
+
+    public function test_root_series_path_and_numeric_suffix_candidates(): void
+    {
+        $parser=new WebsiteCatalogParser();
+        $titles=$parser->titles('<html><a href="/example-series/"><h2>Example Series</h2></a><a href="/example-series-episode-1/"><h2>Episode 1</h2></a><a href="/release-date/"><h2>Release date</h2></a></html>','animexin.dev');
+        $this->assertSame(['example-series'],array_column($titles,'slug'));
+        $rows=$parser->episodes($this->series(),'donghuastream.org','example-series1');
+        $this->assertSame([1,2],array_column($rows['episodes'],'number'));
+    }
 }

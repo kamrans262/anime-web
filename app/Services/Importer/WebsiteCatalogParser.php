@@ -47,8 +47,14 @@ final class WebsiteCatalogParser
         $xpath=$this->dom($html); $found=[];
         foreach($xpath->query('//a[@href]') as $a) {
             $link=$this->link($a,$host);
-            if(!$link || isset($link['query']) || !preg_match('~^/anime/([a-z0-9][a-z0-9-]{0,150})/?$~D',$link['path']??'',$m) ||
-                in_array($m[1],['list-mode','page','search'],true)) continue;
+            if(!$link || isset($link['query'])) continue;
+            $path=$link['path']??'';
+            if(!preg_match('~^/anime/([a-z0-9][a-z0-9-]{0,150})/?$~D',$path,$m)) {
+                if($host!=='animexin.dev' || !preg_match('~^/([a-z0-9][a-z0-9-]{0,150})/?$~D',$path,$m) ||
+                    !$xpath->query('.//h2|.//h3|.//h4',$a)->length) continue;
+            }
+            if(in_array($m[1],['anime','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register'],true) ||
+                preg_match('/-episode-\d/i',$m[1])) continue;
             $title=$this->text($a->getAttribute('title'));
             if(!$title) {
                 $h=$xpath->query('.//h2|.//h3|.//h4',$a)->item(0);
@@ -76,6 +82,7 @@ final class WebsiteCatalogParser
         $rows=[]; $conflicts=[];
         // Some season pages include a release year in their series slug, while episode links omit it.
         $prefixes=array_unique([$slug,preg_replace('/-20[0-9]{2}$/','',$slug)]);
+        if($host==='donghuastream.org' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1);
         foreach($xpath->query('//a[@href]') as $a) {
             $link=$this->link($a,$host);
             if(!$link) continue;
