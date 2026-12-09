@@ -33,6 +33,7 @@ $navigation = [
     ['label'=>'Content','icon'=>'content','route'=>'admin.content.index','patterns'=>['admin.content.*']],
 ];
 $management = [
+    ['label'=>'Content Importer','icon'=>'layers','route'=>'admin.importer.index','patterns'=>['admin.importer.*']],
     ['label'=>'Users','icon'=>'users','route'=>'admin.users.index','patterns'=>['admin.users.*']],
     ['label'=>'Notifications','icon'=>'bell','route'=>'admin.notifications.index','patterns'=>['admin.notifications.*']],
     ['label'=>'Monetization','icon'=>'chart','route'=>'admin.monetization.index','patterns'=>['admin.monetization.*']],

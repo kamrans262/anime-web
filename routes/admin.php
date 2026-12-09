@@ -17,6 +17,15 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(RequireAdmin::class)->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::middleware('can:manage-users')->group(function(){
+            Route::prefix('importer')->name('importer.')->controller(\App\Http\Controllers\Admin\ImporterController::class)->group(function(){
+                Route::get('/','index')->name('index');
+                Route::post('/scan','scan')->middleware('throttle:2,1')->name('scan');
+                Route::post('/snapshot','stage')->middleware('throttle:4,1')->name('stage');
+                Route::get('/catalog/{catalog}','review')->name('review');
+                Route::post('/catalog/{catalog}','queue')->middleware('throttle:6,1')->name('queue');
+                Route::get('/batches/{batch}','batch')->name('batch');
+                Route::post('/batches/{batch}/status','status')->middleware('throttle:10,1')->name('status');
+            });
             Route::get('/users',[MemberController::class,'index'])->name('users.index');
             Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
             Route::post('/notifications',[NotificationController::class,'store'])->middleware('throttle:6,1')->name('notifications.store');
