@@ -20,7 +20,7 @@ class AccountMailController extends Controller
     }
     public function reset(Request $r)
     {
-        AccountMail::reset($r->validate(['email'=>['required','email','max:254'],'token'=>['required','string','max:255'],'password'=>[...Accounts::passwordRules(),'confirmed']]));
+        AccountMail::reset($r->validate(['email'=>['required','email','max:254'],'token'=>['required','string','max:255'],'password'=>[...Accounts::passwordRules(),'confirmed'],'password_confirmation'=>['required','string']]));
         Auth::logout();$r->session()->invalidate();$r->session()->regenerateToken();
         return redirect()->route('member.login')->with('success','Password reset. Sign in again.');
     }

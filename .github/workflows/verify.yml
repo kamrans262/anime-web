@@ -37,7 +37,8 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate && php artisan config:clear
       - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l
-      - run: php artisan view:cache && php artisan view:clear
+      - run: php artisan view:cache && find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php artisan view:clear
       - run: php artisan route:cache && php artisan route:clear
       - if: matrix.database == 'sqlite'
         run: vendor/bin/phpunit

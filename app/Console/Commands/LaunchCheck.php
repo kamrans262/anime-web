@@ -26,7 +26,7 @@ class LaunchCheck extends Command
         $check('APP_URL uses HTTPS',($url['scheme']??null)==='https' && !empty($url['host']));
         $check('Database session storage',config('session.driver')==='database');
         $check('Secure HTTP-only session cookie',config('session.secure')===true && config('session.http_only')===true);
-        $check('Writable Laravel storage',is_writable(storage_path('logs')) && is_writable(storage_path('app/public')) && is_writable(bootstrap_path('cache')));
+        $check('Writable Laravel storage',is_writable(storage_path('logs')) && is_writable(storage_path('app/public')) && is_writable(base_path('bootstrap/cache')));
         try{
             DB::connection()->getPdo();
             $check('Database reachable',true);
