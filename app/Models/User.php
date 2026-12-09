@@ -17,6 +17,13 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected $attributes = ['role' => 'member', 'is_active' => true];
+
+    public function isMemberActive(): bool
+    {
+        return $this->role === 'member' && $this->is_active;
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
@@ -24,7 +31,7 @@ class User extends Authenticatable
 
     public function canAccessAdmin(): bool
     {
-        return in_array($this->role, ['admin', 'editor'], true);
+        return $this->is_active && in_array($this->role, ['admin', 'editor'], true);
     }
 
     /**
@@ -37,6 +44,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 }

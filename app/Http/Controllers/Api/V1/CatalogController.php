@@ -37,16 +37,16 @@ class CatalogController extends Controller
     }
     public function animes(Request $r)
     {
-        $v=$r->validate(['q'=>['nullable','string','max:100'],'genre'=>['nullable','string','max:180'],'per_page'=>['nullable','integer','between:1,50']]);
+        $v=$r->validate(['q'=>['nullable','string','max:100'],'genre'=>['nullable','string','max:180'],'status'=>['nullable','in:upcoming,ongoing,completed'],'type'=>['nullable','in:series,movie'],'per_page'=>['nullable','integer','between:1,50']]);
         $q=$v['q']??'';
         $p=Anime::published()->with(['studio','genres'])->when($q!=='',fn($b)=>$b->where(fn($x)=>$x->where('title','like','%'.$q.'%')->orWhere('original_title','like','%'.$q.'%')->orWhere('aliases','like','%'.$q.'%')))
-            ->when(!empty($v['genre']),fn($b)=>$b->whereHas('genres',fn($g)=>$g->where('slug',$v['genre'])))->orderByDesc('id')->paginate($v['per_page']??20)->withQueryString();
+            ->when(!empty($v['genre']),fn($b)=>$b->whereHas('genres',fn($g)=>$g->where('slug',$v['genre'])))->when(!empty($v['status']),fn($b)=>$b->where('status',$v['status']))->when(!empty($v['type']),fn($b)=>$b->where('type',$v['type']))->orderByDesc('id')->paginate($v['per_page']??20)->withQueryString();
         return response()->json($p->through(fn($a)=>$this->animeData($a)));
     }
     public function anime(int $id)
     {
         $a=Anime::published()->with(['studio','genres'])->findOrFail($id);
-        return response()->json(['data'=>$this->animeData($a)]);
+        return response()->json(['data'=>$this->animeData($a)+['rating'=>\App\Services\Members\Library::ratingSummary($a->id)]]);
     }
     public function seasons(int $id)
     {
@@ -79,6 +79,17 @@ class CatalogController extends Controller
             return $video ? ['id'=>$s->id,'provider'=>$video['provider'],'embed_url'=>$video['embed_url'],'language'=>$s->language,'quality'=>$s->quality] : null;
         })->filter()->values();
         return response()->json(['data'=>$data])->header('Cache-Control','private, no-store');
+    }
+    public function home()
+    {
+        $featured=Season::featured()->whereNotNull('banner_url')->with(['anime','latestPublishedEpisode'])->limit(12)->get();
+        $latest=Episode::published()->with('season.anime')->orderByDesc('published_at')->orderByDesc('id')->limit(20)->get();
+        $recent=Anime::published()->with(['studio','genres'])->latest('id')->limit(10)->get();
+        return response()->json(['data'=>[
+            'featured'=>$featured->map(fn($s)=>$this->seasonData($s)),
+            'latest'=>$latest->map(fn($e)=>$this->episodeData($e)),
+            'recent'=>$recent->map(fn($a)=>$this->animeData($a)),
+        ]]);
     }
     public function featured()
     {

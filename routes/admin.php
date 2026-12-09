@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\EditorialController;
+use App\Http\Controllers\Admin\MemberController;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware(RequireAdmin::class)->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::middleware('can:manage-users')->group(function(){
+            Route::get('/users',[MemberController::class,'index'])->name('users.index');
+            Route::patch('/users/{user}/status',[MemberController::class,'status'])->name('users.status');
+        });
         Route::middleware('can:manage-content')->controller(EditorialController::class)->group(function(){
             Route::get('/content','index')->name('content.index');
             Route::get('/content/create','form')->name('content.create');

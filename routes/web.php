@@ -22,3 +22,5 @@ Route::controller(PublicSiteController::class)->group(function(){
 Route::get('/sitemap.xml',[SitemapController::class,'index'])->name('sitemap.index');
 Route::get('/sitemaps/{type}-{page}.xml',[SitemapController::class,'show'])->whereIn('type',['pages','anime','seasons','episodes','articles','genres'])->whereNumber('page')->name('sitemap.show');
 require __DIR__.'/admin.php';
+
+require __DIR__.'/member.php';

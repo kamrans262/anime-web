@@ -73,12 +73,14 @@ class PublicSiteController extends Controller
         $articles=Article::published()->where('anime_id',$anime->id)->with('anime')->latest('published_at')->limit(12)->get();
         $kinds=Article::published()->where('anime_id',$anime->id)->distinct()->pluck('kind');
         $related=Anime::published()->whereKeyNot($anime->id)->whereHas('genres',fn($q)=>$q->whereIn('genres.id',$anime->genres->modelKeys()))->limit(10)->get();
+        $ratingSummary=\App\Services\Members\Library::ratingSummary($anime->id);
+        $memberState=$r->user()?->isMemberActive() ? \App\Services\Members\Library::animeState($r->user(),$anime->id) : null;
         $latestSeason=$seasons->filter(fn($s)=>$s->latestPublishedEpisode)->last();
         $canonical=Url::anime($anime);
         $schema=['@type'=>$anime->type==='movie'?'Movie':'TVSeries','name'=>$anime->title,'url'=>$canonical,'description'=>$anime->description];
         if($anime->poster_url)$schema['image']=Media::publicUrl($anime->poster_url);
         if($anime->original_title)$schema['alternateName']=$anime->original_title;
-        return $this->render($r,'anime',compact('anime','seasons','articles','kinds','related','latestSeason'),$this->meta($anime,$anime->title,$anime->description,$canonical,$anime->poster_url),$this->baseCrumbs()+[$anime->title=>$canonical],[$schema]);
+        return $this->render($r,'anime',compact('anime','seasons','articles','kinds','related','latestSeason','ratingSummary','memberState'),$this->meta($anime,$anime->title,$anime->description,$canonical,$anime->poster_url),$this->baseCrumbs()+[$anime->title=>$canonical],[$schema]);
     }
     public function season(Request $r,string $slug,int $season)
     {
@@ -144,5 +146,5 @@ class PublicSiteController extends Controller
         return $this->render($r,'article',['anime'=>$anime,'article'=>$record,'related'=>$related],$this->meta($record,$record->title,$record->summary,$canonical,$record->image_url),['Home'=>Url::route('public.home'),$anime->title=>Url::anime($anime),Article::KINDS[$kind]=>Url::route('public.article-kind',['slug'=>$slug,'kind'=>$kind]),$record->title=>$canonical],[$schema]);
     }
     public function random(){ $a=Anime::published()->inRandomOrder()->first(); return redirect($a?Url::anime($a):Url::route('public.catalog')); }
-    public function bookmarks(Request $r){$r->attributes->set('seo.noindex',true);return $this->render($r,'bookmarks',[],$this->basic('Bookmarks','Your saved donghua.',Url::route('site.bookmarks')));}
+    public function bookmarks(Request $r){if($r->user()?->isMemberActive())return redirect()->route('member.library',['kind'=>'bookmarks']);$r->attributes->set('seo.noindex',true);return $this->render($r,'bookmarks',[],$this->basic('Bookmarks','Your saved donghua.',Url::route('site.bookmarks')));}
 }
