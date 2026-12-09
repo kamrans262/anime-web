@@ -20,6 +20,8 @@ Artisan::command('inspire', function () {
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-health')->everyFiveMinutes()->withoutOverlapping(5);
 
+\Illuminate\Support\Facades\Schedule::command('donghua:import-web-request')->everyMinute()->withoutOverlapping(5);
+
 \Illuminate\Support\Facades\Schedule::command('donghua:import-web-monitor')->everyTwoMinutes()->withoutOverlapping(5);
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-web-catalog')->everyMinute()->withoutOverlapping(5);

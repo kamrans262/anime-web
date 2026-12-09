@@ -20,9 +20,31 @@
 @if(!$enabled)
 <p class="muted" style="margin-top:16px">Website browsing is disabled. A server operator must establish permission and configure this provider. Live page compatibility has not been certified.</p>
 @else
-<p class="help">Requests are limited to one document per minute per provider. Robots restrictions are checked. No video players or media URLs are retrieved.</p>
+<p class="help">New requests respect the one-document-per-minute limit. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
+<p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
+@if($notice)
+<p class="help">{{ $notice }}</p>
+@endif
+@if($job && $job->status==='pending')
+<div class="source-box" id="discovery-pending" role="status">
+<strong>Request queued</strong>
+<p>{{ $job->kind==='series'?'Inspect series: '.$job->target:'Browse catalog page '.$job->target }}</p>
+<p id="discovery-job-message" aria-live="polite">The scheduler will process this request when the provider is available. You can leave the screen; your request is saved.</p>
+<form method="post" action="{{ route('admin.importer.website.request-cancel') }}">
+@csrf
+<input type="hidden" name="provider" value="{{ $provider }}">
+<input type="hidden" name="request" value="{{ $job->request_key }}">
+<button class="btn secondary">Cancel request</button>
+</form>
+<noscript><p><a href="{{ route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]) }}">Refresh request status</a></p></noscript>
+</div>
+@elseif($job && $job->status==='failed' && request()->query('request')===$job->request_key)
+<div class="error">{{ $job->message }}</div>
+@elseif($job && $job->status==='completed' && request()->query('request')===$job->request_key)
+<div class="success">Request completed. Review the results below.</div>
+@endif
 @if(config('importer.websites.'.$provider.'.catalog'))
-<form method="post" action="{{ route('admin.importer.website.browse') }}">
+<form method="post" data-discovery-request action="{{ route('admin.importer.website.browse') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
 <div class="field"><label for="page">Catalog page</label><input id="page" type="number" name="page" min="1" max="{{ config('importer.websites.'.$provider.'.pagination')?100:1 }}" value="{{ $page }}" required></div>
@@ -31,7 +53,7 @@
 @else
 <p class="muted">The catalog index is not verified for this website. Only the observed series path is available for testing.</p>
 @endif
-<form method="post" action="{{ route('admin.importer.website.series') }}">
+<form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
 <div class="field"><label for="slug">Series identifier from its public series page</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="example-title" required maxlength="151" pattern="[a-z0-9][a-z0-9-]*"></div>
@@ -41,10 +63,12 @@
 </div>
 @if($titles)
 <div class="card" style="margin-bottom:18px">
-<h2>Catalog candidates</h2>
+<div class="toolbar"><div><h2>Catalog candidates · {{ count($titles) }}</h2><small class="muted">Page {{ $page }} · Observed {{ \Illuminate\Support\Carbon::createFromTimestamp($catalogObserved)->diffForHumans() }}</small></div></div>
+<div class="field"><label for="discovery-search">Search this catalog page</label><input id="discovery-search" type="search" placeholder="Find an anime" autocomplete="off"></div>
+<p class="muted" id="discovery-filter-empty" hidden>No titles match your search.</p>
 @foreach($titles as $title)
-<div class="list-row"><div class="list-copy"><strong>{{ $title['title'] }}</strong><small class="muted">{{ $title['slug'] }} @if($title['latest_candidate']) · Listed episode {{ $title['latest_candidate'] }} (unverified) @endif</small></div>
-<form method="post" action="{{ route('admin.importer.website.series') }}">
+<div class="list-row" data-catalog-title="{{ $title['title'] }} {{ $title['slug'] }}"><div class="list-copy"><strong>{{ $title['title'] }}</strong><small class="muted">{{ $title['slug'] }} @if($title['latest_candidate']) · Listed episode {{ $title['latest_candidate'] }} (unverified) @endif</small></div>
+<form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
 <input type="hidden" name="slug" value="{{ $title['slug'] }}">
@@ -57,6 +81,7 @@
 @csrf
 <input type="hidden" name="token" value="{{ $token }}">
 <h2>{{ $series['title'] }}</h2>
+<p class="help">Episode listing observed {{ \Illuminate\Support\Carbon::createFromTimestamp($seriesObserved)->diffForHumans() }}. Cached results are factual candidates, not verified releases.</p>
 @if(isset($series['source_season']))
 <p class="help">Rendered source season: {{ $series['source_season'] }}. Only this visible season was inspected; numbered buttons are not proof of release or playback availability.</p>
 @endif
@@ -80,4 +105,61 @@
 </form>
 @endif
 </main>
+<script>
+(function(){
+    const provider={{ \Illuminate\Support\Js::from($provider) }};
+    const enabled={{ \Illuminate\Support\Js::from($enabled) }};
+    let remaining={{ (int)$cooldown }};
+    const pending={{ \Illuminate\Support\Js::from($enabled && $job && $job->status==='pending') }};
+    const cooldown=document.getElementById('discovery-cooldown');
+    const message=document.getElementById('discovery-job-message');
+    let deadline=Date.now()+remaining*1000;
+    function tick(){
+        remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+        if(cooldown) cooldown.textContent=remaining?'Next new website request available in '+remaining+' seconds. Cached results remain available.':'Website request slot available (subject to other jobs).';
+        if(message) message.textContent=remaining?'Queued — waiting for the provider cooldown ('+remaining+' seconds).':'Queued — waiting for the next scheduler run.';
+    }
+    if(enabled){tick();setInterval(tick,1000);}
+    const search=document.getElementById('discovery-search');
+    if(search){
+        const key='donghua-discovery-filter:'+provider;
+        try{search.value=sessionStorage.getItem(key)||'';}catch(e){}
+        function filter(){
+            const q=search.value.trim().toLocaleLowerCase();let found=0;
+            document.querySelectorAll('[data-catalog-title]').forEach(row=>{
+                const visible=row.dataset.catalogTitle.toLocaleLowerCase().includes(q);
+                row.style.display=visible?'':'none';if(visible) found++;
+            });
+            document.getElementById('discovery-filter-empty').hidden=found!==0;
+            try{sessionStorage.setItem(key,search.value);}catch(e){}
+        }
+        search.addEventListener('input',filter);filter();
+    }
+    document.querySelectorAll('[data-discovery-request]').forEach(form=>{
+        form.addEventListener('submit',()=>{
+            const button=form.querySelector('button[type="submit"],button:not([type])');
+            if(button){button.disabled=true;button.textContent=pending?'Opening queued request…':'Loading or queuing…';}
+            form.setAttribute('aria-busy','true');
+        });
+    });
+    @if($enabled && $job && $job->status==='pending')
+    const statusUrl={{ \Illuminate\Support\Js::from(route('admin.importer.website.request-status',['provider'=>$provider,'request'=>$job->request_key],false)) }};
+    const resultUrl={{ \Illuminate\Support\Js::from(route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key],false)) }};
+    async function poll(){
+        try{
+            const response=await fetch(statusUrl,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+            if(response.status===404){location.replace(resultUrl);return;}
+            if(response.status===401||response.status===403){if(message)message.textContent='Session expired or permission disabled. Reload the screen.';return;}
+            if(!response.ok) throw new Error('Request status unavailable');
+            const result=await response.json();
+            if(result.status!=='pending'){location.replace(resultUrl);return;}
+            deadline=Date.now()+Math.max(0,result.cooldown)*1000;
+            tick();
+        }catch(e){if(message)message.textContent='Status connection interrupted. Retrying automatically.';}
+        setTimeout(poll,5000);
+    }
+    setTimeout(poll,5000);
+    @endif
+})();
+</script>
 @endsection

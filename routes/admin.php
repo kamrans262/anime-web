@@ -26,6 +26,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('/website/catalog/start',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'start'])->middleware('throttle:3,1,importer-catalog-start-')->name('website.catalog.start');
                 Route::post('/website/catalog/cancel',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'cancel'])->middleware('throttle:3,1,importer-catalog-cancel-')->name('website.catalog.cancel');
                 Route::get('/website',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'index'])->name('website');
+                Route::get('/website/request-status',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'status'])->middleware('throttle:30,1,importer-website-status-')->name('website.request-status');
+                Route::post('/website/request-cancel',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'cancel'])->middleware('throttle:5,1,importer-website-cancel-')->name('website.request-cancel');
                 Route::post('/website/browse',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'browse'])->middleware('throttle:5,1,importer-website-browse-')->name('website.browse');
                 Route::post('/website/series',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'series'])->middleware('throttle:5,1,importer-website-series-')->name('website.series');
                 Route::post('/website/stage',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'stage'])->middleware('throttle:5,1,importer-website-stage-')->name('website.stage');

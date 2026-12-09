@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ImportCatalog;
-use App\Services\Importer\{CatalogSnapshot,DraftImporter,WebsiteDiscovery,WebsiteMonitor};
+use App\Services\Importer\{CatalogSnapshot,DraftImporter,WebsiteDiscovery,WebsiteMonitor,WebsiteCooldown,InteractiveDiscovery};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -15,36 +15,93 @@ class WebsiteDiscoveryController extends Controller
 {
     private function providers(): array { return array_intersect_key(CatalogSnapshot::PROVIDERS,config('importer.websites',[])); }
 
-    public function index(Request $r,WebsiteDiscovery $web)
+    private function render(Request $r,string $provider,InteractiveDiscovery $interactive,WebsiteDiscovery $web,WebsiteMonitor $monitor,?array $result=null,string $slug='',?string $notice=null)
     {
-        $providers=$this->providers();
-        $provider=$r->query('provider','donghuastream');
-        abort_unless(is_string($provider)&&isset($providers[$provider]),404);
-        return view('admin.importer.website',['providers'=>$providers,'provider'=>$provider,'enabled'=>$web->enabled($provider),'titles'=>[],'series'=>null,'token'=>null,'page'=>1,'slug'=>is_string($r->query('slug'))?mb_substr($r->query('slug'),0,151):'','comparison'=>[]]);
+        $enabled=$web->enabled($provider);
+        $page=(int)$r->session()->get('website_discovery_page_'.$provider,1);
+        $page=max(1,min(100,$page));
+        $cached=$enabled?$interactive->cached($provider,'browse',(string)$page):null;
+        $job=$interactive->current($r->user()->id,$provider);
+        $series=$enabled&&$result!==null?$result['data']:null;
+        $token=null;$comparison=[];$sourceSeason=1;
+        if($series!==null) {
+            $catalog=ImportCatalog::where('provider',$provider)->where('external_key','web:'.$slug)->first();
+            try { $comparison=$catalog?$monitor->compare($catalog,$series):[]; }
+            catch(ValidationException $e) { $comparison=[]; }
+            $token=Str::random(48);
+            Cache::put('donghua-discovery-review-'.$r->user()->id.'-'.$token,['provider'=>$provider,'slug'=>$slug,'series'=>$series],now()->addMinutes(15));
+            $sourceSeason=$series['source_season']??$catalog?->payload['seasons'][0]['number']??1;
+        }
+        return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>$enabled,
+            'titles'=>$cached['data']??[],'catalogObserved'=>$cached['observed_at']??null,'seriesObserved'=>$result['observed_at']??null,
+            'series'=>$series,'token'=>$token,'page'=>$page,'slug'=>$slug,'comparison'=>collect($comparison)->keyBy('number')->all(),
+            'sourceSeason'=>$sourceSeason,'job'=>$job,'cooldown'=>$interactive->remaining($provider),'notice'=>$notice]);
     }
 
-    public function browse(Request $r,WebsiteDiscovery $web)
+    public function index(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
+    {
+        $provider=$r->query('provider','donghuastream');
+        abort_unless(is_string($provider)&&isset($this->providers()[$provider]),404);
+        $slug=is_string($r->query('slug'))?mb_substr($r->query('slug'),0,151):'';
+        $job=$interactive->current($r->user()->id,$provider);
+        $result=null;$notice=null;
+        if($web->enabled($provider)&&$job&&$job->request_key===$r->query('request')&&$job->status==='completed') {
+            $cached=$interactive->cached($provider,$job->kind,$job->target);
+            if(!$cached) $notice='Cached result expired. Select the catalog page or title again.';
+            elseif($job->kind==='browse') $r->session()->put('website_discovery_page_'.$provider,(int)$job->target);
+            else { $result=$cached;$slug=$job->target; }
+        }
+        return $this->render($r,$provider,$interactive,$web,$monitor,$result,$slug,$notice);
+    }
+
+    private function enqueue(Request $r,InteractiveDiscovery $interactive,string $provider,string $kind,string $target)
+    {
+        $job=$interactive->request($r->user()->id,$provider,$kind,$target);
+        return redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]);
+    }
+
+    public function browse(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
     {
         $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'page'=>['required','integer','between:1,100']]);
-        $provider=$d['provider']; $page=(int)$d['page'];
+        $provider=$d['provider'];$page=(int)$d['page'];
         abort_unless($web->enabled($provider),403);
-        try { $titles=$web->browse($provider,$page); }
+        if(!is_string(config('importer.websites.'.$provider.'.catalog'))||($page>1&&!config('importer.websites.'.$provider.'.pagination')))
+            throw ValidationException::withMessages(['website'=>'Invalid catalog page.']);
+        $job=$interactive->current($r->user()->id,$provider);
+        if($job&&$job->status==='pending') return $this->enqueue($r,$interactive,$provider,'browse',(string)$page);
+        try { $interactive->load($provider,'browse',(string)$page); }
+        catch(WebsiteCooldown $e) { return $this->enqueue($r,$interactive,$provider,'browse',(string)$page); }
         catch(\RuntimeException $e) { return redirect()->route('admin.importer.website',['provider'=>$provider])->withErrors(['website'=>$e->getMessage()]); }
-        return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>true,'titles'=>$titles,'series'=>null,'token'=>null,'page'=>$page,'slug'=>'','comparison'=>[]]);
+        $r->session()->put('website_discovery_page_'.$provider,$page);
+        return $this->render($r,$provider,$interactive,$web,$monitor);
     }
 
-    public function series(Request $r,WebsiteDiscovery $web,WebsiteMonitor $monitor)
+    public function series(Request $r,WebsiteDiscovery $web,WebsiteMonitor $monitor,InteractiveDiscovery $interactive)
     {
-        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D']]);
-        $provider=$d['provider']; abort_unless($web->enabled($provider),403);
-        try { $series=$web->series($provider,$d['slug']); }
-        catch(\RuntimeException $e) { return redirect()->route('admin.importer.website',['provider'=>$provider])->withErrors(['website'=>$e->getMessage()]); }
-        $catalog=ImportCatalog::where('provider',$provider)->where('external_key','web:'.$d['slug'])->first();
-        try { $comparison=$catalog? $monitor->compare($catalog,$series):[]; }
-        catch(ValidationException $e) { $comparison=[]; }
-        $token=Str::random(48);
-        Cache::put('donghua-discovery-review-'.$r->user()->id.'-'.$token,['provider'=>$provider,'slug'=>$d['slug'],'series'=>$series],now()->addMinutes(15));
-        return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>true,'titles'=>[],'series'=>$series,'token'=>$token,'page'=>1,'slug'=>$d['slug'],'comparison'=>collect($comparison)->keyBy('number')->all(),'sourceSeason'=>$series['source_season']??$catalog?->payload['seasons'][0]['number']??1]);
+        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['list-mode','page','search'])]]);
+        $provider=$d['provider'];$slug=$d['slug'];
+        abort_unless($web->enabled($provider),403);
+        $job=$interactive->current($r->user()->id,$provider);
+        if($job&&$job->status==='pending') return $this->enqueue($r,$interactive,$provider,'series',$slug);
+        try { $result=$interactive->load($provider,'series',$slug); }
+        catch(WebsiteCooldown $e) { return $this->enqueue($r,$interactive,$provider,'series',$slug); }
+        catch(\RuntimeException $e) { return redirect()->route('admin.importer.website',['provider'=>$provider,'slug'=>$slug])->withErrors(['website'=>$e->getMessage()]); }
+        return $this->render($r,$provider,$interactive,$web,$monitor,$result,$slug);
+    }
+
+    public function status(Request $r,InteractiveDiscovery $interactive,WebsiteDiscovery $web)
+    {
+        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'request'=>['required','string','size:32','alpha_num']]);
+        $job=$interactive->current($r->user()->id,$d['provider']);
+        abort_unless($job&&$job->request_key===$d['request'],404);
+        return response()->json(['status'=>$web->enabled($d['provider'])?$job->status:'disabled','cooldown'=>$interactive->remaining($d['provider'])]);
+    }
+
+    public function cancel(Request $r,InteractiveDiscovery $interactive)
+    {
+        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'request'=>['required','string','size:32','alpha_num']]);
+        $interactive->cancel($r->user()->id,$d['provider'],$d['request']);
+        return redirect()->route('admin.importer.website',['provider'=>$d['provider']]);
     }
 
     public function stage(Request $r,WebsiteDiscovery $web,CatalogSnapshot $validator,DraftImporter $importer)

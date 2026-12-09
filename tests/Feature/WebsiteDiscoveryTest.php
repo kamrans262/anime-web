@@ -202,4 +202,54 @@ HTML;
         $this->expectException(\RuntimeException::class);
         (new \App\Services\Importer\MediaCandidateParser())->parse('<html><h1>Example Series Episode 2</h1><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></html>',1);
     }
+
+    public function test_cooldown_queues_inspection_preserves_catalog_and_reuses_cached_results(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.donghuastream.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/anime/?page=1&order=update','text/html')
+            ->andReturn('<html><a href="/anime/example-series/"><h2>Example Series</h2></a></html>');
+        $this->post(route('admin.importer.website.browse'),['provider'=>'donghuastream','page'=>1])->assertOk()->assertSee('Example Series');
+        $this->post(route('admin.importer.website.browse'),['provider'=>'donghuastream','page'=>1])->assertOk()->assertSee('Example Series');
+        $request=['provider'=>'donghuastream','slug'=>'example-series'];
+        $redirect=$this->post(route('admin.importer.website.series'),$request)->assertRedirect();
+        $this->post(route('admin.importer.website.series'),$request)->assertRedirect($redirect->headers->get('Location'));
+        $this->assertDatabaseCount('import_website_requests',1);
+        $this->assertDatabaseHas('import_website_requests',['provider'=>'donghuastream','status'=>'pending','target'=>'example-series']);
+        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request queued')->assertSee('Example Series');
+        $job=\Illuminate\Support\Facades\DB::table('import_website_requests')->first();
+        $status=route('admin.importer.website.request-status',['provider'=>'donghuastream','request'=>$job->request_key]);
+        $this->getJson($status)->assertOk()->assertJsonPath('status','pending');
+        $this->artisan('donghua:import-web-request')->assertSuccessful();
+        $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'pending']);
+        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/anime/example-series/','text/html')->andReturn($this->series());
+        $this->travel(61)->seconds();
+        $this->artisan('donghua:import-web-request')->assertSuccessful();
+        $this->getJson($status)->assertOk()->assertJsonPath('status','completed');
+        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request completed')->assertSee('2 conservative number candidates')->assertSee('Catalog candidates');
+        $this->post(route('admin.importer.website.series'),$request)->assertOk()->assertSee('2 conservative number candidates');
+        $this->assertDatabaseCount('import_catalogs',0);
+    }
+
+    public function test_queued_discovery_is_private_cancelable_and_respects_permission_revocation(): void
+    {
+        $admin=$this->admin();$this->actingAs($admin);
+        config(['importer.websites.donghuastream.authorized'=>true]);
+        $this->mock(FeedTransport::class)->shouldNotReceive('document');
+        Cache::put('donghua-web-discovery-donghuastream',now()->timestamp+60,60);
+        $request=['provider'=>'donghuastream','slug'=>'example-series'];
+        $this->post(route('admin.importer.website.series'),$request)->assertRedirect();
+        $job=\Illuminate\Support\Facades\DB::table('import_website_requests')->first();
+        $params=['provider'=>'donghuastream','request'=>$job->request_key];
+        $this->actingAs($this->admin())->getJson(route('admin.importer.website.request-status',$params))->assertNotFound();
+        $this->actingAs($admin)->post(route('admin.importer.website.request-cancel'),$params)->assertRedirect();
+        $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'cancelled']);
+        $this->post(route('admin.importer.website.series'),$request)->assertRedirect();
+        config(['importer.websites.donghuastream.authorized'=>false]);
+        $this->artisan('donghua:import-web-request')->assertSuccessful();
+        $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'failed']);
+        $this->assertDatabaseCount('import_catalogs',0);
+    }
 }
