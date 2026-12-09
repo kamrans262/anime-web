@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -12,5 +13,23 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware(RequireAdmin::class)->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::middleware('can:manage-content')->controller(CatalogController::class)->group(function () {
+            Route::get('/anime','index')->name('anime.index');
+            Route::get('/episodes','allEpisodes')->name('episodes.index');
+            Route::get('/anime/create','animeForm')->name('anime.create');
+            Route::post('/anime','saveAnime')->name('anime.store');
+            Route::get('/anime/{anime}','show')->name('anime.show');
+            Route::get('/anime/{anime}/edit','animeForm')->name('anime.edit');
+            Route::put('/anime/{anime}','saveAnime')->name('anime.update');
+            Route::get('/anime/{anime}/seasons/create','seasonForm')->name('season.create');
+            Route::post('/anime/{anime}/seasons','saveSeason')->name('season.store');
+            Route::get('/anime/{anime}/seasons/{season}','showSeason')->name('season.show');
+            Route::get('/anime/{anime}/seasons/{season}/edit','seasonForm')->name('season.edit');
+            Route::put('/anime/{anime}/seasons/{season}','saveSeason')->name('season.update');
+            Route::get('/anime/{anime}/seasons/{season}/episodes/create','episodeForm')->name('episode.create');
+            Route::post('/anime/{anime}/seasons/{season}/episodes','saveEpisode')->name('episode.store');
+            Route::get('/anime/{anime}/seasons/{season}/episodes/{episode}/edit','episodeForm')->name('episode.edit');
+            Route::put('/anime/{anime}/seasons/{season}/episodes/{episode}','saveEpisode')->name('episode.update');
+        });
     });
 });

@@ -1,0 +1,116 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{Anime,Season,Episode,User,Genre};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class CatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function editor(): User
+    {
+        $user=User::factory()->create();
+        $user->forceFill(['role'=>'editor'])->save();
+        return $user;
+    }
+
+    private function catalog(): array
+    {
+        $anime=Anime::create(['title'=>'Example Donghua','slug'=>'example-donghua','description'=>'Original example synopsis','poster_url'=>'https://example.com/poster.webp','is_published'=>true]);
+        $season=$anime->seasons()->create(['number'=>1,'title'=>'Example Season','description'=>'Season synopsis','banner_url'=>'https://example.com/banner.webp','is_published'=>true,'is_featured'=>true,'featured_order'=>2]);
+        $episode=$season->episodes()->create(['number'=>1,'is_published'=>true,'published_at'=>now()->subMinute()]);
+        $episode->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/x123abc','rights_confirmed'=>true,'language'=>'en']);
+        return [$anime,$season,$episode];
+    }
+
+    public function test_admin_catalog_workflow(): void
+    {
+        $this->actingAs($this->editor());
+        $this->get('/admin/anime/create')->assertOk();
+        $this->post('/admin/anime',[
+            'title'=>'Original Series','description'=>'An original description.',
+            'type'=>'series','status'=>'ongoing','poster_url'=>'https://example.com/poster.webp',
+            'genres'=>'Action, Fantasy','studio'=>'Test Studio','is_published'=>1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $anime=Anime::where('slug','original-series')->firstOrFail();
+        $this->assertCount(2,$anime->genres);
+        $this->assertSame('Test Studio',$anime->studio->name);
+        $this->get(route('admin.anime.show',$anime))->assertOk();
+        $this->get(route('admin.season.create',$anime))->assertOk();
+        $this->post(route('admin.season.store',$anime),[
+            'number'=>1,'title'=>'First Season','description'=>'Season-specific synopsis.',
+            'status'=>'ongoing','banner_url'=>'https://example.com/banner.webp','is_published'=>1,'is_featured'=>1,
+            'release_day'=>1,'release_time'=>'10:00','release_timezone'=>'Asia/Shanghai',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $season=$anime->seasons()->firstOrFail();
+        $this->get(route('admin.episode.create',[$anime,$season]))->assertOk();
+        $this->post(route('admin.episode.store',[$anime,$season]),[
+            'number'=>1,'is_published'=>1,'sources'=>[['url'=>'https://www.dailymotion.com/video/xabc123','language'=>'en','rights'=>1]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $episode=$season->episodes()->firstOrFail();
+        $this->get(route('admin.episode.edit',[$anime,$season,$episode]))->assertOk();
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonPath('data.0.id',$season->id)->assertJsonPath('data.0.latest_episode',1);
+        $this->getJson('/api/v1/genres')->assertOk()->assertJsonCount(2,'data');
+        $this->getJson('/api/v1/schedule')->assertOk()->assertJsonPath('data.0.release_schedule.timezone','Asia/Shanghai');
+    }
+
+    public function test_public_api_hides_drafts_future_episodes_and_unapproved_sources(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $future=$season->episodes()->create(['number'=>2,'is_published'=>true,'published_at'=>now()->addDay()]);
+        $future->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/x2','rights_confirmed'=>true]);
+        $draft=$season->episodes()->create(['number'=>3,'is_published'=>false]);
+        $unapproved=$season->episodes()->create(['number'=>4,'is_published'=>true,'published_at'=>now()->subMinute()]);
+        $unapproved->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/x4','rights_confirmed'=>false]);
+        $this->getJson('/api/v1/latest')->assertOk()->assertJsonCount(1,'data')->assertJsonPath('data.0.id',$episode->id);
+        foreach([$future,$draft,$unapproved] as $hidden) $this->getJson('/api/v1/episodes/'.$hidden->id)->assertNotFound();
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonPath('data.0.latest_episode',1);
+        $this->getJson('/api/v1/episodes/'.$episode->id)->assertOk()->assertJsonMissingPath('data.source_url')->assertJsonMissingPath('data.sources');
+        $this->getJson('/api/v1/episodes/'.$episode->id.'/sources')->assertOk()->assertJsonPath('data.0.embed_url','https://www.dailymotion.com/embed/video/x123abc')->assertJsonMissingPath('data.0.source_url');
+        $this->assertStringNotContainsString('dailymotion.com',DB::table('episode_sources')->where('episode_id',$episode->id)->value('source_url'));
+        $anime->update(['is_published'=>false]);
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonCount(0,'data');
+        $this->getJson('/api/v1/episodes/'.$episode->id.'/sources')->assertNotFound();
+    }
+
+    public function test_admin_rejects_unapproved_or_unrecognized_media_and_wrong_parent(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $this->actingAs($this->editor());
+        $this->post(route('admin.episode.store',[$anime,$season]),[
+            'number'=>2,'is_published'=>1,'sources'=>[['url'=>'https://evil.example/video','rights'=>1]],
+        ])->assertSessionHasErrors('sources.0.url');
+        $this->post(route('admin.episode.store',[$anime,$season]),[
+            'number'=>2,'is_published'=>1,'sources'=>[['url'=>'https://www.dailymotion.com/video/xabc','rights'=>0]],
+        ])->assertSessionHasErrors('sources.0.rights');
+        $other=Anime::create(['title'=>'Other','slug'=>'other']);
+        $this->get(route('admin.season.show',[$other,$season]))->assertNotFound();
+        $this->put(route('admin.episode.update',[$anime,$season,$episode]),[
+            'number'=>99,'is_published'=>0,
+        ])->assertSessionHasErrors('number');
+        $this->assertSame(1,(int)$episode->fresh()->number);
+    }
+
+    public function test_catalog_admin_rejects_members(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->get('/admin/anime')->assertForbidden();
+        $this->post('/admin/anime',['title'=>'Unauthorized'])->assertForbidden();
+    }
+
+    public function test_featured_order_and_stable_slugs(): void
+    {
+        [$anime,$season]=$this->catalog();
+        $second=$anime->seasons()->create(['number'=>2,'title'=>'Second Season','description'=>'Second season','banner_url'=>'https://example.com/b.webp','is_published'=>true,'is_featured'=>true,'featured_order'=>1]);
+        $this->getJson('/api/v1/featured')->assertOk()->assertJsonPath('data.0.id',$second->id)->assertJsonPath('data.1.id',$season->id);
+        $this->actingAs($this->editor())->put(route('admin.anime.update',$anime),[
+            'title'=>'Changed Title','description'=>'An updated original synopsis.','poster_url'=>'https://example.com/poster.webp','type'=>'series','status'=>'ongoing','is_published'=>1,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('example-donghua',$anime->fresh()->slug);
+        $this->getJson('/api/v1/animes/'.$anime->id)->assertOk()->assertJsonPath('data.slug','example-donghua');
+    }
+}

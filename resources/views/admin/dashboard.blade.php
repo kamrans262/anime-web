@@ -9,6 +9,6 @@
 @if ($memberCount !== null)<section class="card"><h2>Members</h2><div class="stat">{{ number_format($memberCount) }}</div><span class="muted">Registered member accounts</span></section>@endif
 <section class="card"><h2>Search indexing</h2><div class="stat">Protected</div><span class="muted">Demo website excluded from indexing</span></section>
 </div>
-<section class="card next"><h2>Website management</h2><p class="muted">Anime, seasons and episodes will be available in the next development module.</p><a href="/" class="btn">View website</a></section>
+<section class="card next"><h2>Website management</h2><p class="muted">Manage your anime catalog, featured seasons, release schedules and episodes.</p><div class="form-actions"><a href="{{ route('admin.anime.index') }}" class="btn">Manage Anime</a><a href="{{ route('admin.episodes.index') }}" class="btn secondary">Manage Episodes</a></div></section>
 </main>
 @endsection

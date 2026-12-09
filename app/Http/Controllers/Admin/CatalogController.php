@@ -1,0 +1,143 @@
+<?php
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\{Anime,Season,Episode,Genre,Studio};
+use App\Services\Catalog\{Media,VideoProvider};
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class CatalogController extends Controller
+{
+    public function index(Request $request)
+    {
+        $q=trim((string)$request->query('q',''));
+        $animes=Anime::with('studio')->withCount('seasons')->when($q!=='',fn($b)=>$b->where('title','like','%'.Str::limit($q,100,'').'%'))->latest('id')->paginate(20)->withQueryString();
+        return view('admin.catalog.index',compact('animes','q'));
+    }
+    public function allEpisodes()
+    {
+        $episodes=Episode::with('season.anime')->withCount('sources')->latest('id')->paginate(25);
+        return view('admin.catalog.episodes',compact('episodes'));
+    }
+    public function animeForm(?Anime $anime=null)
+    {
+        return view('admin.catalog.anime',['anime'=>$anime,'studios'=>Studio::orderBy('name')->pluck('name'),'genres'=>Genre::orderBy('name')->pluck('name')]);
+    }
+    private function seoRules(): array { return ['seo_title'=>['nullable','string','max:160'],'seo_description'=>['nullable','string','max:320']]; }
+    private function slug(string $name,string $model): string
+    {
+        $base=Str::limit(Str::slug($name) ?: 'donghua',180,''); $slug=$base; $n=2;
+        while ($model::where('slug',$slug)->exists()) $slug=$base.'-'.$n++;
+        return $slug;
+    }
+    public function saveAnime(Request $r,?Anime $anime=null)
+    {
+        $d=$r->validate([
+            'title'=>['required','string','max:200'],'original_title'=>['nullable','string','max:255'],'aliases'=>['nullable','string','max:3000'],
+            'description'=>['nullable','string','max:20000',Rule::requiredIf($r->boolean('is_published'))],
+            'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
+            'release_year'=>['nullable','integer','min:1900','max:2100'],'studio'=>['nullable','string','max:180'],'genres'=>['nullable','string','max:1000'],
+            'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules()
+        ]);
+        $d['poster_url']=Media::save($r,'poster_url'); $d['is_published']=$r->boolean('is_published');
+        if ($d['is_published'] && !$d['poster_url']) throw ValidationException::withMessages(['poster_url'=>'Add a poster before publishing.']);
+        $anime=DB::transaction(function()use($d,$anime){
+            $studio=trim($d['studio']??'');
+            $d['studio_id']=$studio!=='' ? Studio::firstOrCreate(['name'=>$studio],['slug'=>$this->slug($studio,Studio::class)])->id : null;
+            $ids=[];
+            foreach(array_unique(array_filter(array_map('trim',explode(',',$d['genres']??'')))) as $genre) {
+                if (mb_strlen($genre)>100) throw ValidationException::withMessages(['genres'=>'Each genre must be 100 characters or less.']);
+                $ids[]=Genre::firstOrCreate(['name'=>$genre],['slug'=>$this->slug($genre,Genre::class)])->id;
+            }
+            $record=$anime ?? new Anime();
+            if (!$record->exists) $record->slug=$this->slug($d['title'],Anime::class);
+            $record->fill(collect($d)->only($record->getFillable())->all())->save();
+            $record->genres()->sync($ids);
+            return $record;
+        });
+        return redirect()->route('admin.anime.show',$anime)->with('success','Anime saved.');
+    }
+    public function show(Anime $anime)
+    {
+        $anime->load(['studio','genres','seasons'=>fn($s)=>$s->withCount('episodes')]);
+        return view('admin.catalog.show',compact('anime'));
+    }
+    public function seasonForm(Anime $anime,?Season $season=null)
+    {
+        if($season) abort_unless($season->anime_id===$anime->id,404);
+        return view('admin.catalog.season',compact('anime','season'));
+    }
+    public function saveSeason(Request $r,Anime $anime,?Season $season=null)
+    {
+        if($season) abort_unless($season->anime_id===$anime->id,404);
+        $number=Rule::unique('seasons','number')->where('anime_id',$anime->id);
+        if($season) $number->ignore($season->id);
+        $d=$r->validate([
+            'number'=>['required','integer','min:1','max:999',$number],'title'=>['required','string','max:200'],
+            'description'=>['nullable','string','max:20000',Rule::requiredIf($r->boolean('is_published'))],
+            'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
+            'is_published'=>['nullable','boolean'],'is_featured'=>['nullable','boolean'],'featured_order'=>['nullable','integer','min:0','max:9999'],
+            'release_day'=>['nullable','integer','between:1,7','required_with:release_time'],
+            'release_time'=>['nullable','date_format:H:i','required_with:release_day'],
+            'release_timezone'=>['nullable','timezone','required_with:release_day,release_time'],
+            ...Media::rules('poster_url'),...Media::rules('banner_url'),...$this->seoRules()
+        ]);
+        if($season && (int)$d['number']!==$season->number) throw ValidationException::withMessages(['number'=>'Season numbers are permanent after creation.']);
+        foreach(['poster_url','banner_url'] as $key) $d[$key]=Media::save($r,$key);
+        foreach(['is_published','is_featured'] as $key) $d[$key]=$r->boolean($key);
+        $d['featured_order']=$d['featured_order']??0;
+        if($d['is_featured'] && (!$d['is_published'] || !$d['banner_url'])) throw ValidationException::withMessages(['is_featured'=>'Publish the season and add a banner before featuring it.']);
+        $record=$season ?? $anime->seasons()->make();
+        $record->fill(collect($d)->only($record->getFillable())->all())->save();
+        return redirect()->route('admin.season.show',[$anime,$record])->with('success','Season saved.');
+    }
+    public function showSeason(Anime $anime,Season $season)
+    {
+        abort_unless($season->anime_id===$anime->id,404);
+        $episodes=$season->episodes()->withCount('sources')->orderByDesc('number')->paginate(25);
+        return view('admin.catalog.season-show',compact('anime','season','episodes'));
+    }
+    public function episodeForm(Anime $anime,Season $season,?Episode $episode=null)
+    {
+        abort_unless($season->anime_id===$anime->id && (!$episode || $episode->season_id===$season->id),404);
+        $episode?->load('sources');
+        $next=(int)$season->episodes()->max('number')+1;
+        return view('admin.catalog.episode',compact('anime','season','episode','next'));
+    }
+    public function saveEpisode(Request $r,Anime $anime,Season $season,?Episode $episode=null)
+    {
+        abort_unless($season->anime_id===$anime->id && (!$episode || $episode->season_id===$season->id),404);
+        $number=Rule::unique('episodes','number')->where('season_id',$season->id);
+        if($episode) $number->ignore($episode->id);
+        $d=$r->validate([
+            'number'=>['required','integer','min:1','max:100000',$number],'title'=>['nullable','string','max:200'],
+            'description'=>['nullable','string','max:20000'],'is_published'=>['nullable','boolean'],'published_at'=>['nullable','date_format:Y-m-d\TH:i'],
+            'sources'=>['nullable','array','max:5'],'sources.*.url'=>['nullable','string','max:2048'],
+            'sources.*.language'=>['nullable',Rule::in(['en','id','zh','other'])],'sources.*.quality'=>['nullable',Rule::in(['auto','480p','720p','1080p','4k'])],
+            'sources.*.rights'=>['nullable','boolean'],...Media::rules('thumbnail_url'),...$this->seoRules()
+        ]);
+        if($episode && (int)$d['number']!==$episode->number) throw ValidationException::withMessages(['number'=>'Episode numbers are permanent after creation.']);
+        $sources=[];
+        foreach($d['sources']??[] as $i=>$source){
+            if(empty($source['url'])) continue;
+            $normalized=VideoProvider::normalize($source['url']);
+            if(!$normalized) throw ValidationException::withMessages(["sources.$i.url"=>'Use a supported HTTPS Dailymotion, YouTube or Rumble embed URL.']);
+            if(empty($source['rights'])) throw ValidationException::withMessages(["sources.$i.rights"=>'Confirm you are authorized to use this video.']);
+            $sources[]=['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],'language'=>$source['language']??'en','quality'=>$source['quality']??'auto','rights_confirmed'=>true,'position'=>count($sources)];
+        }
+        $d['is_published']=$r->boolean('is_published');
+        if($d['is_published'] && !$sources) throw ValidationException::withMessages(['sources'=>'Add at least one authorized video before publishing.']);
+        $d['published_at']=!empty($d['published_at']) ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d\TH:i',$d['published_at'],'UTC') : ($d['is_published'] ? now() : null);
+        $d['thumbnail_url']=Media::save($r,'thumbnail_url');
+        DB::transaction(function() use($d,$season,$episode,$sources){
+            $record=$episode ?? $season->episodes()->make();
+            $record->fill(collect($d)->only($record->getFillable())->all())->save();
+            $record->sources()->delete(); $record->sources()->createMany($sources);
+        });
+        return redirect()->route('admin.season.show',[$anime,$season])->with('success','Episode saved.');
+    }
+}

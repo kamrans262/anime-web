@@ -1,0 +1,9 @@
+@extends('admin.layout')
+@section('title',$anime->title)
+@section('content')
+<main class="main"><div class="toolbar"><div><a class="muted" href="{{ route('admin.anime.index') }}">← Anime</a><h1>{{ $anime->title }}</h1><span class="muted">{{ $anime->is_published ? 'Published' : 'Draft' }} · {{ $anime->slug }}</span></div><a class="btn secondary" href="{{ route('admin.anime.edit',$anime) }}">Edit Anime</a></div>
+@include('admin.catalog.feedback')
+<section class="card"><div class="toolbar"><h2>Seasons</h2><a class="btn" href="{{ route('admin.season.create',$anime) }}">+ Add Season</a></div>
+@forelse($anime->seasons as $season)<div class="list-row"><div class="list-copy"><strong>Season {{ $season->number }} — {{ $season->title }}</strong><span class="muted">{{ $season->episodes_count }} episodes · {{ $season->is_published ? 'Published' : 'Draft' }}</span></div>@if($season->is_featured)<span class="pill live">Featured</span>@endif<a class="btn secondary" href="{{ route('admin.season.show',[$anime,$season]) }}">Manage Episodes</a><a class="btn secondary" href="{{ route('admin.season.edit',[$anime,$season]) }}">Edit</a></div>
+@empty<p class="muted">Add a season before adding episodes.</p>@endforelse</section></main>
+@endsection
