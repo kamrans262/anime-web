@@ -3,6 +3,7 @@
 @section('content')
 <main class="login">
 <section class="card">
+<div class="login-icon">@include('admin.icon',['name'=>'lock','size'=>25])</div>
 <h1>Welcome back</h1>
 <p class="muted">Sign in to manage Donghua4All.</p>
 @if ($errors->any())<div class="error" role="alert">{{ $errors->first() }}</div>@endif
