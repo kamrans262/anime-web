@@ -3,6 +3,13 @@
 // Set a URL only for a documented catalog feed whose owner has permitted this use.
 // Competitor website URLs are NOT feed endpoints. All integrations default to disabled.
 return [
+    'admin_push_enabled'=>env('IMPORTER_ADMIN_PUSH_ENABLED',false),
+    'firebase_web'=>[
+        'apiKey'=>env('FCM_WEB_API_KEY',''),
+        'appId'=>env('FCM_WEB_APP_ID',''),
+        'messagingSenderId'=>env('FCM_WEB_SENDER_ID',''),
+        'vapidKey'=>env('FCM_WEB_VAPID_KEY',''),
+    ],
     'health_checks_enabled'=>env('IMPORTER_HEALTH_CHECKS_ENABLED',false),
     // Optional permissioned factual-metadata browsing; separate from licensed media feeds.
     'websites'=>[

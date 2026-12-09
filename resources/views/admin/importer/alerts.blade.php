@@ -9,7 +9,7 @@
 <div class="card">
 <form method="post" action="{{ route('admin.importer.alerts.read') }}">
 @csrf
-<button class="btn secondary">Mark all as read</button>
+<button class="btn secondary">Mark all as read</button> <a class="btn secondary" href="{{ route('admin.importer.push') }}">Browser notifications</a>
 </form>
 @forelse($alerts as $alert)
 <div class="list-row"><div class="list-copy"><strong>{{ $alert->title }} · S{{ $alert->source_season }} E{{ $alert->source_episode }}</strong><span class="muted">{{ $alert->provider }} · {{ $alert->kind==='website_candidate'?'Unverified website listing':'Confirmed feed listing' }} · {{ $alert->created_at }} · {{ $alert->read_at?'Read':'Unread' }}</span></div>@if($alert->kind==='website_candidate')

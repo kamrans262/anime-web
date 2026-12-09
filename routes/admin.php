@@ -26,6 +26,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::post('/website/browse',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'browse'])->middleware('throttle:5,1,importer-website-browse-')->name('website.browse');
                 Route::post('/website/series',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'series'])->middleware('throttle:5,1,importer-website-series-')->name('website.series');
                 Route::post('/website/stage',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'stage'])->middleware('throttle:5,1,importer-website-stage-')->name('website.stage');
+                Route::get('/push',[\App\Http\Controllers\Admin\AdminImportPushController::class,'index'])->name('push');
+                Route::get('/push-worker.js',[\App\Http\Controllers\Admin\AdminImportPushController::class,'worker'])->name('push.worker');
+                Route::post('/push/register',[\App\Http\Controllers\Admin\AdminImportPushController::class,'register'])->middleware('throttle:5,1,importer-push-register-')->name('push.register');
+                Route::post('/push/revoke',[\App\Http\Controllers\Admin\AdminImportPushController::class,'revoke'])->middleware('throttle:10,1,importer-push-revoke-')->name('push.revoke');
                 Route::get('/alerts',[\App\Http\Controllers\Admin\ImportAlertController::class,'index'])->name('alerts');
                 Route::post('/alerts/read',[\App\Http\Controllers\Admin\ImportAlertController::class,'read'])->middleware('throttle:10,1,importer-alerts-read-')->name('alerts.read');
                 Route::get('/health',[\App\Http\Controllers\Admin\SourceHealthController::class,'index'])->name('health');

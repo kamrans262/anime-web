@@ -36,11 +36,14 @@ class Firebase
     }
     public function send(string $registration,array $data): array
     {
-        $response=Http::withToken($this->accessToken())->acceptJson()->connectTimeout(5)->timeout(10)->post('https://fcm.googleapis.com/v1/projects/'.$this->project().'/messages:send',[
-            'message'=>['token'=>$registration,'notification'=>['title'=>$data['title'],'body'=>$data['body']],
-                'data'=>['notification_id'=>(string)$data['id'],'episode_id'=>(string)($data['episode_id']??''),'anime_id'=>(string)($data['anime_id']??''),'web_url'=>$data['web_url']],
-                'android'=>['ttl'=>'86400s']],
-        ]);
+        $message=['token'=>$registration,'notification'=>['title'=>$data['title'],'body'=>$data['body']],
+            'data'=>['notification_id'=>(string)$data['id'],'episode_id'=>(string)($data['episode_id']??''),'anime_id'=>(string)($data['anime_id']??''),'web_url'=>$data['web_url']],
+            'android'=>['ttl'=>'86400s']];
+        if(!empty($data['admin_web'])) {
+            unset($message['android'],$message['data']['episode_id'],$message['data']['anime_id']);
+            $message['webpush']=['headers'=>['TTL'=>'300'],'fcm_options'=>['link'=>$data['web_url']]];
+        }
+        $response=Http::withToken($this->accessToken())->acceptJson()->connectTimeout(5)->timeout(10)->post('https://fcm.googleapis.com/v1/projects/'.$this->project().'/messages:send',['message'=>$message]);
         if($response->successful())return ['status'=>'sent'];
         $code='HTTP_'.$response->status();
         foreach((array)$response->json('error.details',[]) as $detail)if(is_array($detail)&&isset($detail['errorCode'])&&is_string($detail['errorCode']))$code=substr($detail['errorCode'],0,80);

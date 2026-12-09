@@ -39,6 +39,7 @@ class AuthController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        if($request->user()?->isAdmin()) \App\Services\Importer\AdminImportPush::revoke($request->session()->getId());
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
