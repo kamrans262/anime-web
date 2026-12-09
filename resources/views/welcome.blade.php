@@ -116,11 +116,86 @@
 .card:hover,.rank:hover,.release-card:hover,.featured-thumb:hover,.featured-thumb[aria-current=true]{transform:none}
 .featured-progress{display:none}
 }
+
+/* Premium streaming navigation */
+.premium-header{position:sticky;top:0;z-index:50;background:#141414f5;border-bottom:1px solid #ffffff10;backdrop-filter:blur(18px);transition:box-shadow .25s,background-color .25s}
+.premium-header.is-scrolled{background:#101010f5;box-shadow:0 8px 28px #0006}
+.premium-header .header-inner{height:78px;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(180px,290px) auto;gap:clamp(12px,1.7vw,28px);align-items:center}
+.premium-header .brand{gap:9px;letter-spacing:-1px;font-size:24px;color:#f5f5f5;line-height:1;white-space:nowrap}
+.brand-emblem{display:grid;place-items:center;color:#f87171;filter:drop-shadow(0 0 12px #dc262638)}
+.premium-header .brand .brand-wordmark{display:block;color:#f5f5f5;font-weight:800}
+.brand-wordmark b{color:var(--accent-text);font-weight:900}
+.brand-wordmark small{display:block;color:#9a9a9a;font-size:8px;letter-spacing:1.65px;margin-top:6px;font-weight:700}
+.premium-header .primary-nav{display:flex;align-items:center;justify-content:center;gap:2px;background:none;border:0;min-width:0;height:100%}
+.premium-header .primary-nav a{padding:11px clamp(7px,.75vw,13px);border-radius:6px;color:#b8b8b8;font-size:13px;font-weight:600;white-space:nowrap;letter-spacing:.05px}
+.premium-header .primary-nav a:hover{color:#fff;background:#ffffff07}
+.premium-header .primary-nav a.active{color:#fff;background:#dc262619}
+.premium-header .primary-nav a:after{bottom:4px;left:12px;right:12px;height:2px;border-radius:4px}
+.premium-header .header-search{display:block;position:relative;width:100%;margin:0;background:transparent;border:0;overflow:visible;box-shadow:none}
+.search-field{height:43px;border:1px solid #353535;border-radius:9px;background:#202020;display:flex;align-items:center;padding:0 10px;gap:8px;transition:background-color .2s,border-color .2s,box-shadow .2s}
+.header-search:focus-within .search-field{background:#252525;border-color:#dc2626;box-shadow:0 0 0 3px #dc262620}
+.premium-header .header-search input{min-width:0;flex:1;width:100%;padding:0;font-size:13px;outline:none}
+.premium-header .header-search input::placeholder{color:#939393}
+.premium-header .header-search button{display:grid;place-items:center;padding:0;color:#a8a8a8;background:none;border:0;flex:none}
+.premium-header .header-search button:hover{color:#fff}
+.premium-header .header-search button[hidden],.header-results[hidden],.bookmark-count[hidden]{display:none!important}
+.search-shortcut{display:grid;place-items:center;border:1px solid #414141;border-radius:4px;min-width:21px;height:23px;color:#aaa;font:12px monospace}
+.header-search.has-query .search-shortcut{display:none}
+.header-actions{display:flex;align-items:center;gap:8px}
+.header-icon{position:relative;display:grid;place-items:center;width:41px;height:41px;border-radius:9px;border:1px solid #353535;background:#202020;color:#d0d0d0;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.header-icon:hover,.header-icon.active,.menu-toggle[aria-expanded=true]{color:#fff;border-color:#dc262680;background:#dc262624}
+.header-icon:active{transform:scale(.94)}
+.bookmark-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px;border-radius:10px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;border:1px solid #141414}
+.menu-toggle{display:none}
+.header-results{position:absolute;top:calc(100% + 10px);right:0;width:min(360px,calc(100vw - 24px));background:#202020;border:1px solid #393939;border-radius:12px;overflow:hidden;box-shadow:0 14px 45px #0009;animation:headerDrop .22s var(--motion-ease) both}
+.header-results-title{padding:12px 14px;color:#9e9e9e;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase}
+.header-result{display:flex;align-items:center;gap:11px;padding:8px 13px;border-top:1px solid #ffffff0a;transition:background-color .15s}
+.header-result:hover,.header-result:focus-visible{background:#ffffff09}
+.header-result .poster{width:35px;height:48px;aspect-ratio:auto;flex:none}
+.header-result .poster .fallback{font-size:0}
+.header-result .poster .fallback i{font-size:16px}
+.header-result-text{flex:1;min-width:0}
+.header-result-text strong{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header-result-text small{display:block;color:#a8a8a8;font-size:11px;margin-top:4px}
+.header-result-all{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;background:#ffffff04;font-size:12px;color:var(--accent-text);font-weight:700;border-top:1px solid #333}
+.header-no-results{padding:12px 14px;color:#aaa;font-size:13px}
+@keyframes headerDrop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:1200px){
+.premium-header .header-inner{grid-template-columns:auto minmax(0,1fr) auto;gap:16px;height:70px}
+.premium-header .header-search{max-width:340px;justify-self:end}
+.premium-header .primary-nav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;padding:12px 24px;background:#181818;border-bottom:1px solid #393939;box-shadow:0 12px 20px #0006;justify-content:flex-start;flex-wrap:wrap}
+.premium-header .primary-nav.is-open{display:flex;animation:headerDrop .22s var(--motion-ease) both}
+.premium-header .primary-nav a{padding:12px 16px}
+.menu-toggle{display:grid}
+}
+@media(max-width:600px){
+.premium-header .header-inner{height:auto;min-height:64px;grid-template-columns:minmax(0,1fr) auto;gap:10px 8px;padding-top:10px;padding-bottom:10px}
+.premium-header .brand{font-size:20px;gap:6px}
+.brand-emblem svg{width:32px;height:32px}
+.brand-wordmark small{font-size:6px;letter-spacing:1.3px;margin-top:5px}
+.header-actions{grid-column:2;grid-row:1;gap:5px}
+.header-icon{width:35px;height:35px;border-radius:7px}
+.header-icon svg{width:18px;height:18px}
+.premium-header .header-search{grid-row:2;grid-column:1/-1;max-width:none}
+.search-field{height:38px}
+.search-shortcut{display:none}
+.header-results{width:100%}
+.premium-header .primary-nav{padding:10px 12px;gap:5px;display:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+.premium-header .primary-nav.is-open{display:grid}
+.premium-header .primary-nav a{padding:12px}
+}
+@media(max-width:350px){.premium-header .brand{font-size:18px}.brand-wordmark small{letter-spacing:.8px}.header-icon{width:32px;height:32px}.header-actions{gap:3px}}
+
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><a href="#home" class="brand" aria-label="DonghuaHub home"><span class="mark">▶</span><span>Donghua<span>Hub</span></span></a><form class="search" id="search-form"><label for="search" class="sr-only">Search donghua</label><input id="search" placeholder="Search donghua..." autocomplete="off"><button aria-label="Search" type="submit">⌕</button></form></div></header>
-<nav class="nav" aria-label="Main navigation"><div class="wrap"><a href="#home" data-nav="home">Home</a><a href="#catalog" data-nav="catalog">Donghua List</a><a href="#schedule" data-nav="schedule">Schedule</a><a href="#catalog?status=Ongoing" data-nav="ongoing">Ongoing</a><a href="#catalog?status=Completed" data-nav="completed">Completed</a><a href="#catalog?type=Movie" data-nav="movie">Movies</a><a href="#random" data-nav="random">Random</a><a class="right" href="#bookmarks" data-nav="bookmarks">♡ Bookmarks</a></div></nav>
+<header class="top premium-header" id="site-header">
+<div class="wrap header-inner">
+<a href="#home" class="brand" aria-label="DonghuaHub home"><span class="brand-emblem" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M20 2 37 12v16L20 38 3 28V12Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 7 32 14v12L20 33 8 26V14Z" fill="#dc2626"/><path d="m17 13 11 7-11 7Z" fill="#fff"/><path d="M5 20h5m20 0h5" stroke="#fff" stroke-width="1.3"/></svg></span><span class="brand-wordmark">Donghua<b>Hub</b><small>THE WORLD OF DONGHUA</small></span></a>
+<nav class="nav primary-nav" id="primary-nav" aria-label="Main navigation"><a href="#home" data-nav="home">Home</a><a href="#catalog" data-nav="catalog">Donghua List</a><a href="#schedule" data-nav="schedule">Schedule</a><a href="#catalog?status=Ongoing" data-nav="ongoing">Ongoing</a><a href="#catalog?status=Completed" data-nav="completed">Completed</a><a href="#catalog?type=Movie" data-nav="movie">Movies</a></nav>
+<form class="search header-search" id="search-form" role="search"><div class="search-field"><button class="search-submit" aria-label="Search donghua" type="submit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg></button><label for="search" class="sr-only">Search donghua</label><input id="search" placeholder="Search donghua..." autocomplete="off" aria-controls="search-results"><button type="button" class="search-clear" aria-label="Clear search" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><kbd class="search-shortcut" aria-hidden="true">/</kbd></div><div class="header-results" id="search-results" hidden></div></form>
+<div class="header-actions"><a class="header-icon random-link" href="#random" data-nav="random" aria-label="Random donghua" title="Random donghua"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3M17 14l4 4-4 4M3 18h3c2 0 4-3 6-6s4-6 6-6h3m-4-4 4 4-4 4"/></svg></a><a class="header-icon bookmark-link" href="#bookmarks" data-nav="bookmarks" aria-label="Bookmarks" title="Bookmarks"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4z"/></svg><span class="bookmark-count" id="bookmark-count" hidden></span></a><button class="header-icon menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+</div></header>
 <main class="wrap" id="app"></main>
 <footer class="footer"><div class="wrap"><div><b style="color:white;font-size:17px">Donghua<span style="color:var(--accent)">Hub</span></b><p>Discover Chinese animation. Demo frontend.</p></div><div><a href="#home">Home</a> · <a href="#catalog">Browse</a> · <a href="#schedule">Schedule</a><p>Demo content only. Use licensed media in production.</p></div></div></footer>
 <script>
@@ -219,8 +294,24 @@ function catalog(params,bookmarks=false){const q=params.get('q')||'',g=params.ge
 function episodes(s,current){return panel('Episode List',`<div class="episode-list">${repository.episodes(s).map(e=>`<a class="page-btn ${e.number===current?'active':''}" href="${watch(s,e.number)}">Episode ${e.number}</a>`).join('')}</div><form id="episode-form" style="padding:0 14px 14px;display:flex;gap:8px"><label class="sr-only" for="episode-number">Episode number</label><input id="episode-number" type="number" min="1" max="${s.latestEpisode}" required placeholder="Episode number" class="select-episode"><button class="btn" type="submit" data-slug="${esc(s.slug)}">Go</button></form>`)}
 function detail(s){return `<div class="crumb"><a href="#home">Home</a> / <a href="#catalog">Donghua</a> / ${esc(s.title)}</div>${layout(panel('Series Information',`<div class="detail-hero">${poster(s)}<div><h1>${esc(s.title)}</h1><div class="stars">★ ${s.rating.toFixed(1)} <span class="card-sub">· Demo rating</span></div><p>${esc(s.description)}</p><div class="meta"><span><b>Status:</b> ${esc(s.status)}</span><span><b>Type:</b> ${esc(s.type)}</span><span><b>Episodes:</b> ${s.latestEpisode}</span><span><b>Release:</b> ${esc(s.day)}</span><span><b>Genre:</b> ${esc(s.genres.join(', '))}</span><span><b>Subtitles:</b> English, Indonesian</span></div><div class="actions"><a class="btn large" href="${watch(s,s.latestEpisode)}">▶ Latest Episode</a><button class="btn secondary" data-bookmark="${esc(s.slug)}">${saved.includes(s.slug)?'♥ Bookmarked':'♡ Bookmark'}</button></div></div></div>`)+episodes(s)+panel('You May Also Like',grid(series.filter(a=>a.slug!==s.slug&&a.genres.some(g=>s.genres.includes(g))).slice(0,5),'series')) )}`}
 function player(s,n){const episode=repository.episodes(s).find(e=>e.number===n);const media=safeUrl(episode?.videoUrl||s.videoUrl||'');const video=episode?.videoUrl||s.videoUrl;return `<div class="crumb"><a href="#home">Home</a> / <a href="${url(s)}">${esc(s.title)}</a> / Episode ${n}</div>${layout(`<section class="panel"><h1 class="watch-title">${esc(s.title)} Episode ${n}</h1><div class="player">${video&&media?`<video controls preload="metadata" src="${esc(media)}"></video>`:'<div><div class="play-symbol">▶</div><p>Video player placeholder<br>Connect a licensed video URL through your backend to enable playback.</p></div>'}</div><div class="watch-controls"><a class="btn secondary" aria-disabled="${n<=1}" href="${watch(s,Math.max(1,n-1))}">← Previous</a><a class="btn secondary" href="${url(s)}">All Episodes</a><a class="btn secondary" aria-disabled="${n>=s.latestEpisode}" href="${watch(s,Math.min(s.latestEpisode,n+1))}">Next →</a></div></section>`+episodes(s,n)+panel('Related Donghua',grid(series.filter(a=>a.slug!==s.slug).slice(0,5),'series')) )}`}
-function route(){const raw=location.hash.slice(1)||'home';const [path,query='']=raw.split('?');const params=new URLSearchParams(query);const [view,slug,num]=path.split('/');if(view==='random'){location.replace(url(series[Math.floor(Math.random()*series.length)]));return}let html;const s=repository.find(slug);if(view==='home')html=home(params);else if(view==='catalog'||view==='bookmarks')html=catalog(params,view==='bookmarks');else if(view==='schedule')html=`<div class="crumb"><a href="#home">Home</a> / Schedule</div>${layout(schedule()+panel('All Weekly Releases',days.map(d=>`<div class="section-head"><h2>${d}</h2></div>${grid(series.filter(s=>s.day===d&&s.status==='Ongoing'),'series')}`).join('')))}`;else if(view==='series'&&s)html=detail(s);else if(view==='watch'&&s&&Number.isInteger(Number(num))&&Number(num)>=1&&Number(num)<=s.latestEpisode)html=player(s,Number(num));else html=layout(panel('Page not found','<div class="empty">This page is unavailable. <a href="#home">Return home.</a></div>'));app.innerHTML=html;initFeatured();initMotion(path);document.title=(s?s.title:'DonghuaHub')+' — Chinese Animation';document.getElementById('search').value=params.get('q')||'';document.querySelectorAll('[data-nav]').forEach(a=>{const active=a.getAttribute('href')==='#'+raw||a.dataset.nav===view&&view!=='catalog'||view==='catalog'&&a.dataset.nav==='catalog'&&!params.has('status')&&!params.has('type');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
-document.getElementById('search-form').addEventListener('submit',e=>{e.preventDefault();location.hash='catalog?q='+encodeURIComponent(document.getElementById('search').value.trim())});
+function route(){const raw=location.hash.slice(1)||'home';const [path,query='']=raw.split('?');const params=new URLSearchParams(query);const [view,slug,num]=path.split('/');if(view==='random'){location.replace(url(series[Math.floor(Math.random()*series.length)]));return}let html;const s=repository.find(slug);if(view==='home')html=home(params);else if(view==='catalog'||view==='bookmarks')html=catalog(params,view==='bookmarks');else if(view==='schedule')html=`<div class="crumb"><a href="#home">Home</a> / Schedule</div>${layout(schedule()+panel('All Weekly Releases',days.map(d=>`<div class="section-head"><h2>${d}</h2></div>${grid(series.filter(s=>s.day===d&&s.status==='Ongoing'),'series')}`).join('')))}`;else if(view==='series'&&s)html=detail(s);else if(view==='watch'&&s&&Number.isInteger(Number(num))&&Number(num)>=1&&Number(num)<=s.latestEpisode)html=player(s,Number(num));else html=layout(panel('Page not found','<div class="empty">This page is unavailable. <a href="#home">Return home.</a></div>'));app.innerHTML=html;initFeatured();initMotion(path);document.title=(s?s.title:'DonghuaHub')+' — Chinese Animation';document.getElementById('search').value=params.get('q')||'';syncHeader();closeHeaderSearch();setHeaderMenu(false);document.querySelectorAll('[data-nav]').forEach(a=>{const active=view==='catalog'?(a.dataset.nav===(params.get('status')==='Ongoing'?'ongoing':params.get('status')==='Completed'?'completed':params.get('type')==='Movie'?'movie':'catalog')):a.dataset.nav===view;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});}
+const header=document.getElementById('site-header'),headerForm=document.getElementById('search-form'),headerInput=document.getElementById('search'),headerResults=document.getElementById('search-results'),headerClear=headerForm.querySelector('.search-clear'),headerMenu=document.getElementById('menu-toggle'),headerNav=document.getElementById('primary-nav');
+function closeHeaderSearch(){headerResults.hidden=true;}
+function setHeaderMenu(open){headerNav.classList.toggle('is-open',open);headerMenu.setAttribute('aria-expanded',String(open));headerMenu.setAttribute('aria-label',open?'Close navigation':'Open navigation');}
+function syncHeader(){const count=document.getElementById('bookmark-count');count.textContent=saved.length>99?'99+':String(saved.length);count.hidden=!saved.length;const hasQuery=Boolean(headerInput.value.trim());headerForm.classList.toggle('has-query',hasQuery);headerClear.hidden=!hasQuery;}
+function showHeaderResults(){syncHeader();const q=headerInput.value.trim();if(!q){closeHeaderSearch();return;}setHeaderMenu(false);const matches=repository.list().filter(item=>item.title.toLowerCase().includes(q.toLowerCase())).slice(0,5);headerResults.innerHTML='<div class="header-results-title">Search results</div>'+ (matches.length?matches.map(item=>'<a class="header-result" href="'+url(item)+'">'+poster(item)+'<span class="header-result-text"><strong>'+esc(item.title)+'</strong><small>'+esc(item.status)+' · Episode '+item.latestEpisode+'</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>').join(''):'<div class="header-no-results">No matching donghua found.</div>')+'<a class="header-result-all" href="#catalog?q='+encodeURIComponent(q)+'">View all results <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>';headerResults.hidden=false;}
+headerForm.addEventListener('submit',e=>{e.preventDefault();closeHeaderSearch();location.hash='catalog?q='+encodeURIComponent(headerInput.value.trim());});
+headerInput.addEventListener('input',showHeaderResults);
+headerInput.addEventListener('focus',showHeaderResults);
+headerClear.addEventListener('click',()=>{headerInput.value='';syncHeader();closeHeaderSearch();headerInput.focus();});
+headerMenu.addEventListener('click',()=>{closeHeaderSearch();setHeaderMenu(headerMenu.getAttribute('aria-expanded')!=='true');});
+header.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]')){closeHeaderSearch();setHeaderMenu(false);}});
+document.addEventListener('pointerdown',e=>{if(!headerForm.contains(e.target))closeHeaderSearch();if(!header.contains(e.target))setHeaderMenu(false);});
+headerForm.addEventListener('focusout',e=>{if(!headerForm.contains(e.relatedTarget))closeHeaderSearch();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!headerResults.hidden){closeHeaderSearch();headerInput.focus();closeHeaderSearch();}else if(headerMenu.getAttribute('aria-expanded')==='true'){setHeaderMenu(false);headerMenu.focus();}}else if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();headerInput.focus();}});
+function updateHeaderScroll(){header.classList.toggle('is-scrolled',window.scrollY>12);}
+window.addEventListener('scroll',updateHeaderScroll,{passive:true});updateHeaderScroll();
+const headerBreakpoint=window.matchMedia('(max-width:1200px)');if(headerBreakpoint.addEventListener)headerBreakpoint.addEventListener('change',()=>setHeaderMenu(false));
 app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-feature-step')){setFeatured(featuredIndex+Number(b.dataset.featureStep));startFeatured();return}if(b.hasAttribute('data-feature-index')){setFeatured(Number(b.dataset.featureIndex));startFeatured();return}if(b.hasAttribute('data-feature-toggle')){featuredPaused=!featuredPaused;b.textContent=featuredPaused?'▶':'Ⅱ';b.setAttribute('aria-label',featuredPaused?'Resume automatic slides':'Pause automatic slides');startFeatured();return}if(b.dataset.releaseScroll){b.closest(".release-schedule").querySelector(".release-track").scrollBy({left:Number(b.dataset.releaseScroll)*340,behavior:"smooth"});return}if(b.dataset.releaseMode){releaseMode=b.dataset.releaseMode;const pos=window.scrollY;route();window.scrollTo(0,pos);return}if(b.dataset.day){releaseMode="weekly";day=b.dataset.day;const pos=window.scrollY;route();window.scrollTo(0,pos)}if(b.dataset.rank){rankPeriod=b.dataset.rank;const pos=window.scrollY;route();window.scrollTo(0,pos)}if(b.dataset.bookmark){const slug=b.dataset.bookmark;saved=saved.includes(slug)?saved.filter(x=>x!==slug):[...saved,slug];try{localStorage.setItem('dh-bookmarks',JSON.stringify(saved))}catch{}const pos=window.scrollY;route();window.scrollTo(0,pos)}});
 app.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='filter-form'){const [path,old='']=location.hash.slice(1).split('?');const p=new URLSearchParams(new FormData(e.target));const q=new URLSearchParams(old).get('q');if(q)p.set('q',q);for(const [k,v] of [...p])if(!v)p.delete(k);location.hash=path+'?'+p.toString()}else if(e.target.id==='episode-form'){const s=repository.find(e.target.querySelector('button').dataset.slug);const n=Number(e.target.querySelector('input').value);if(s&&Number.isInteger(n)&&n>=1&&n<=s.latestEpisode)location.hash=watch(s,n).slice(1)}});
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});route();
