@@ -1,0 +1,5 @@
+@extends('site.layout')
+@section('content')
+<article class="panel"><div class="content-pad"><p class="card-sub">{{ \App\Models\Article::KINDS[$article->kind] }} · <time datetime="{{ $article->published_at->toDateString() }}">{{ $article->published_at->format('M j, Y') }}</time></p><h1 class="page-heading">{{ $article->title }}</h1><p class="copy">{{ $article->summary }}</p>@if($article->image_url)<img class="editorial-image" src="{{ $article->image_url }}" alt="{{ $article->title }}" loading="lazy" decoding="async">@endif<div class="article-body">@foreach(preg_split('/\R\s*\R/u',$article->body) as $paragraph)<p>{{ $paragraph }}</p>@endforeach</div><a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">Explore {{ $anime->title }}</a></div></article>
+@if($related->isNotEmpty())<section class="panel"><div class="section-head"><h2>Related Articles</h2></div>@include('site.article-list',['items'=>$related])</section>@endif
+@endsection

@@ -1,0 +1,1 @@
+<div class="article-list">@forelse($items as $item)<a href="{{ \App\Services\Catalog\PublicUrls::article($item) }}"><span class="card-sub">{{ \App\Models\Article::KINDS[$item->kind] }} · {{ $item->anime->title }}</span><h3>{{ $item->title }}</h3><p>{{ $item->summary }}</p></a>@empty<p class="muted">No articles published yet.</p>@endforelse</div>

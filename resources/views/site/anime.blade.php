@@ -1,0 +1,12 @@
+@extends('site.layout')
+@section('content')
+<section class="panel"><div class="section-head"><h2>Series Information</h2></div><div class="detail-hero">@include('site.poster',['title'=>$anime->title,'image'=>$anime->poster_url,'label'=>null,'play'=>false])
+<div><h1>{{ $anime->title }}</h1>@if($anime->original_title)<p class="card-sub">{{ $anime->original_title }}</p>@endif
+@if($anime->aliases)<p class="card-sub">Also known as: {{ $anime->aliases }}</p>@endif
+<p class="copy">{{ $anime->description }}</p>
+<div class="meta"><span><b>Status:</b> {{ ucfirst($anime->status) }}</span><span><b>Type:</b> {{ ucfirst($anime->type) }}</span>@if($anime->release_year)<span><b>Year:</b> {{ $anime->release_year }}</span>@endif @if($anime->studio)<span><b>Studio:</b> {{ $anime->studio->name }}</span>@endif @if($anime->genres->isNotEmpty())<span><b>Genres:</b> @foreach($anime->genres as $g)<a href="{{ route('public.genre',['genre'=>$g->slug],false) }}">{{ $g->name }}</a>@if(!$loop->last), @endif @endforeach</span>@endif</div>
+<div class="actions">@if($latestSeason?->latestPublishedEpisode)<a class="btn large" href="{{ \App\Services\Catalog\PublicUrls::episode($latestSeason->latestPublishedEpisode->setRelation('season',$latestSeason)) }}">▶ Latest Episode</a>@endif<button class="btn secondary" type="button" data-bookmark="{{ $anime->slug }}" data-title="{{ $anime->title }}">♡ Bookmark</button></div></div></div></section>
+<section class="panel"><div class="section-head"><h2>Seasons &amp; Episodes</h2></div>@if($seasons->isEmpty())<div class="no-content">No published seasons yet.</div>@else<div class="grid">@foreach($seasons as $item)@include('site.season-card',['item'=>$item])@endforeach</div>@endif</section>
+@if($articles->isNotEmpty())<section class="panel"><div class="section-head"><h2>{{ $anime->title }} — Guides &amp; Characters</h2></div><div class="link-row">@foreach($kinds as $kind)<a class="btn secondary" href="{{ route('public.article-kind',['slug'=>$anime->slug,'kind'=>$kind],false) }}">{{ \App\Models\Article::KINDS[$kind] }}</a>@endforeach</div>@include('site.article-list',['items'=>$articles])</section>@endif
+@if($related->isNotEmpty())<section class="panel"><div class="section-head"><h2>You May Also Like</h2></div><div class="grid">@foreach($related as $item)@include('site.anime-card',['item'=>$item])@endforeach</div></section>@endif
+@endsection

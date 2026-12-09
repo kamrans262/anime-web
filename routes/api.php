@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\EditorialController;
 
 Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::get('/status', fn () => response()->json([
@@ -11,6 +12,8 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
             'status' => 'ok',
         ],
     ]))->name('api.v1.status');
+    Route::get('/articles',[EditorialController::class,'index']);
+    Route::get('/articles/{id}',[EditorialController::class,'show'])->whereNumber('id');
     Route::controller(CatalogController::class)->group(function () {
         Route::get('/animes','animes');
         Route::get('/animes/{id}','anime')->whereNumber('id');

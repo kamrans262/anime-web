@@ -27,6 +27,6 @@ final class Media
     }
     public static function publicUrl(?string $path): ?string
     {
-        return $path && str_starts_with($path,'/storage/') ? url($path) : $path;
+        return $path && str_starts_with($path,'/storage/') ? PublicUrls::absolute($path) : $path;
     }
 }

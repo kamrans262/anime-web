@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\{Anime,Season,Episode,Genre};
-use App\Services\Catalog\{Media,SeoDefaults,VideoProvider};
+use App\Services\Catalog\{Media,SeoDefaults,VideoProvider,PublicUrls};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -15,7 +15,7 @@ class CatalogController extends Controller
             'description'=>$a->description,'poster_url'=>Media::publicUrl($a->poster_url),'status'=>$a->status,'type'=>$a->type,
             'release_year'=>$a->release_year,'studio'=>$a->studio?->only(['id','name','slug']),
             'genres'=>$a->genres->map->only(['id','name','slug'])->values(),
-            'seo'=>SeoDefaults::metadata($a,$a->title,$a->description)];
+            'web_url'=>PublicUrls::anime($a),'seo'=>SeoDefaults::metadata($a,$a->title,$a->description)];
     }
     private function seasonData(Season $s): array
     {
@@ -25,7 +25,7 @@ class CatalogController extends Controller
             'is_featured'=>$s->is_featured,'featured_order'=>$s->featured_order,
             'release_schedule'=>$s->release_day ? ['day'=>$s->release_day,'time'=>$s->release_time,'timezone'=>$s->release_timezone] : null,
             'latest_episode'=>$s->latestPublishedEpisode?->number,'latest_episode_id'=>$s->latestPublishedEpisode?->id,
-            'seo'=>SeoDefaults::metadata($s,$s->title,$s->description)];
+            'web_url'=>PublicUrls::season($s),'seo'=>SeoDefaults::metadata($s,$s->title,$s->description)];
     }
     private function episodeData(Episode $e): array
     {
@@ -33,7 +33,7 @@ class CatalogController extends Controller
         return ['id'=>$e->id,'season_id'=>$e->season_id,'anime_id'=>$e->season->anime_id,'anime_slug'=>$e->season->anime->slug,
             'season_number'=>$e->season->number,'number'=>$e->number,'title'=>$title,'description'=>$e->description,
             'thumbnail_url'=>Media::publicUrl($e->thumbnail_url ?: $e->season->poster_url ?: $e->season->anime->poster_url),
-            'published_at'=>$e->published_at?->toISOString(),'seo'=>SeoDefaults::metadata($e,$title,$e->description)];
+            'published_at'=>$e->published_at?->toISOString(),'web_url'=>PublicUrls::episode($e),'seo'=>SeoDefaults::metadata($e,$title,$e->description)];
     }
     public function animes(Request $r)
     {

@@ -11,13 +11,14 @@
 @include('admin.catalog.media',['field'=>'thumbnail_url','label'=>'Episode thumbnail (optional)','record'=>$episode])
 </div>
 <h2 style="margin-top:24px">Video sources</h2><p class="muted">Paste an authorized Dailymotion, YouTube or Rumble link. Provider is detected automatically. Official player URLs remain visible during playback.</p>
-@php($oldSources=old('sources',$episode?->sources->map(fn($s)=>['url'=>$s->source_url,'language'=>$s->language,'quality'=>$s->quality,'rights'=>$s->rights_confirmed])->all() ?? []))
+@php($oldSources=old('sources',$episode?->sources->map(fn($s)=>['url'=>$s->source_url,'language'=>$s->language,'quality'=>$s->quality,'rights'=>$s->rights_confirmed,'uploaded_on'=>$s->uploaded_on])->all() ?? []))
 @for($i=0;$i<5;$i++)
 @php($source=$oldSources[$i]??[])
 <details class="source-box" @if($i===0 || !empty($source['url'])) open @endif><summary>{{ $i===0 ? 'Main video source' : 'Backup source '.$i.' (optional)' }}</summary>
 <div class="field"><label for="source-{{ $i }}">Video URL</label><input id="source-{{ $i }}" type="url" name="sources[{{ $i }}][url]" value="{{ $source['url']??'' }}" placeholder="https://..."></div>
 <div class="form-grid"><div class="field"><label for="language-{{ $i }}">Subtitle language</label><select id="language-{{ $i }}" name="sources[{{ $i }}][language]">@foreach(['en'=>'English','id'=>'Indonesian','zh'=>'Chinese','other'=>'Other'] as $value=>$label)<option value="{{ $value }}" @selected(($source['language']??'en')===$value)>{{ $label }}</option>@endforeach</select></div>
 <div class="field"><label for="quality-{{ $i }}">Quality</label><select id="quality-{{ $i }}" name="sources[{{ $i }}][quality]">@foreach(['auto','480p','720p','1080p','4k'] as $quality)<option value="{{ $quality }}" @selected(($source['quality']??'auto')===$quality)>{{ $quality }}</option>@endforeach</select></div></div>
+<div class="field"><label for="uploaded-{{ $i }}">Original video upload date (optional)</label><input id="uploaded-{{ $i }}" type="date" name="sources[{{ $i }}][uploaded_on]" value="{{ $source['uploaded_on']??'' }}"><span class="help">Enter only the verified upload date of this exact video, for video search metadata.</span></div>
 <input type="hidden" name="sources[{{ $i }}][rights]" value="0"><label class="check"><input type="checkbox" name="sources[{{ $i }}][rights]" value="1" @checked($source['rights']??false)> I have permission to use this video.</label></details>
 @endfor
 <details @if(old('published_at',$episode?->published_at)) open @endif><summary>Schedule publishing (optional)</summary><div class="field"><label for="published_at">Release date and time (UTC)</label><input type="datetime-local" id="published_at" name="published_at" value="{{ old('published_at',$episode?->published_at?->format('Y-m-dTH:i')) }}"><span class="help">Leave blank to publish now. A future date delays public availability automatically.</span></div></details>

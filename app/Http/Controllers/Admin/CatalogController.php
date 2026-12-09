@@ -118,7 +118,7 @@ class CatalogController extends Controller
             'description'=>['nullable','string','max:20000'],'is_published'=>['nullable','boolean'],'published_at'=>['nullable','date_format:Y-m-d\TH:i'],
             'sources'=>['nullable','array','max:5'],'sources.*.url'=>['nullable','string','max:2048'],
             'sources.*.language'=>['nullable',Rule::in(['en','id','zh','other'])],'sources.*.quality'=>['nullable',Rule::in(['auto','480p','720p','1080p','4k'])],
-            'sources.*.rights'=>['nullable','boolean'],...Media::rules('thumbnail_url'),...$this->seoRules()
+            'sources.*.rights'=>['nullable','boolean'],'sources.*.uploaded_on'=>['nullable','date_format:Y-m-d','before_or_equal:today'],...Media::rules('thumbnail_url'),...$this->seoRules()
         ]);
         if($episode && (int)$d['number']!==$episode->number) throw ValidationException::withMessages(['number'=>'Episode numbers are permanent after creation.']);
         $sources=[];
@@ -127,7 +127,7 @@ class CatalogController extends Controller
             $normalized=VideoProvider::normalize($source['url']);
             if(!$normalized) throw ValidationException::withMessages(["sources.$i.url"=>'Use a supported HTTPS Dailymotion, YouTube or Rumble embed URL.']);
             if(empty($source['rights'])) throw ValidationException::withMessages(["sources.$i.rights"=>'Confirm you are authorized to use this video.']);
-            $sources[]=['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],'language'=>$source['language']??'en','quality'=>$source['quality']??'auto','rights_confirmed'=>true,'position'=>count($sources)];
+            $sources[]=['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],'language'=>$source['language']??'en','quality'=>$source['quality']??'auto','rights_confirmed'=>true,'uploaded_on'=>$source['uploaded_on']??null,'position'=>count($sources)];
         }
         $d['is_published']=$r->boolean('is_published');
         if($d['is_published'] && !$sources) throw ValidationException::withMessages(['sources'=>'Add at least one authorized video before publishing.']);

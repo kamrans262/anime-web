@@ -1,9 +1,24 @@
 <?php
-
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\{PublicSiteController,SitemapController};
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('demo.home');
-
+Route::controller(PublicSiteController::class)->group(function(){
+    Route::get('/','home')->name('public.home');
+    Route::get('/donghua','catalog')->name('public.catalog');
+    Route::get('/ongoing','catalog')->name('public.ongoing');
+    Route::get('/completed','catalog')->name('public.completed');
+    Route::get('/movies','catalog')->name('public.movies');
+    Route::get('/genre/{genre}','catalog')->name('public.genre');
+    Route::get('/anime/{slug}','anime')->name('public.anime');
+    Route::get('/anime/{slug}/season-{season}','season')->where('season','[1-9][0-9]*')->name('public.season');
+    Route::get('/anime/{slug}/season-{season}/episode-{episode}','episode')->where('season','[1-9][0-9]*')->where('episode','[1-9][0-9]*')->name('public.episode');
+    Route::get('/anime/{slug}/{kind}','articles')->whereIn('kind',array_keys(\App\Models\Article::KINDS))->name('public.article-kind');
+    Route::get('/anime/{slug}/{kind}/{article}','article')->whereIn('kind',array_keys(\App\Models\Article::KINDS))->name('public.article');
+    Route::get('/schedule','schedule')->name('public.schedule');
+    Route::get('/articles','articles')->name('public.articles');
+    Route::get('/random','random')->name('site.random');
+    Route::get('/bookmarks','bookmarks')->name('site.bookmarks');
+});
+Route::get('/sitemap.xml',[SitemapController::class,'index'])->name('sitemap.index');
+Route::get('/sitemaps/{type}-{page}.xml',[SitemapController::class,'show'])->whereIn('type',['pages','anime','seasons','episodes','articles','genres'])->whereNumber('page')->name('sitemap.show');
 require __DIR__.'/admin.php';

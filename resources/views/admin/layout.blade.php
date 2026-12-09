@@ -17,7 +17,7 @@
 <div class="top-actions"><a class="public-link" href="/">View website</a>@auth<form method="post" action="{{ route('admin.logout') }}">@csrf<button type="submit">Sign out</button></form>@endauth</div></header>
 @auth
 @if(auth()->user()->canAccessAdmin())
-<nav class="admin-nav" aria-label="Admin navigation"><a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Dashboard</a><a class="{{ request()->routeIs('admin.anime.*','admin.season.*','admin.episode.*') ? 'active' : '' }}" href="{{ route('admin.anime.index') }}">Anime</a><a class="{{ request()->routeIs('admin.episodes.*') ? 'active' : '' }}" href="{{ route('admin.episodes.index') }}">Episodes</a></nav>
+<nav class="admin-nav" aria-label="Admin navigation"><a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Dashboard</a><a class="{{ request()->routeIs('admin.anime.*','admin.season.*','admin.episode.*') ? 'active' : '' }}" href="{{ route('admin.anime.index') }}">Anime</a><a class="{{ request()->routeIs('admin.episodes.*') ? 'active' : '' }}" href="{{ route('admin.episodes.index') }}">Episodes</a><a class="{{ request()->routeIs('admin.content.*') ? 'active' : '' }}" href="{{ route('admin.content.index') }}">Content</a></nav>
 @endif
 @endauth
 @yield('content')

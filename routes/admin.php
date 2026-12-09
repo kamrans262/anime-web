@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\EditorialController;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +14,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware(RequireAdmin::class)->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::middleware('can:manage-content')->controller(EditorialController::class)->group(function(){
+            Route::get('/content','index')->name('content.index');
+            Route::get('/content/create','form')->name('content.create');
+            Route::post('/content','save')->name('content.store');
+            Route::get('/content/{article}/edit','form')->name('content.edit');
+            Route::put('/content/{article}','save')->name('content.update');
+        });
         Route::middleware('can:manage-content')->controller(CatalogController::class)->group(function () {
             Route::get('/anime','index')->name('anime.index');
             Route::get('/episodes','allEpisodes')->name('episodes.index');
