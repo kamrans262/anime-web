@@ -19,6 +19,7 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::prefix('auth')->middleware('throttle:member-auth')->group(function(){
         Route::post('/register',[AccountController::class,'register']);
         Route::post('/login',[AccountController::class,'login']);
+        Route::post('/forgot-password',[AccountController::class,'forgot']);
     });
     Route::get('/ads',[AdsController::class,'index']);
     Route::middleware(MemberToken::class)->group(function(){
@@ -32,6 +33,7 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
             Route::delete('/devices','removeDevice');
         });
         Route::get('/me',[AccountController::class,'me']);
+        Route::post('/auth/resend-verification',[AccountController::class,'resend'])->middleware('throttle:member-sensitive');
         Route::patch('/me',[AccountController::class,'update']);
         Route::post('/auth/logout',[AccountController::class,'logout']);
         Route::put('/auth/password',[AccountController::class,'password'])->middleware('throttle:member-sensitive');

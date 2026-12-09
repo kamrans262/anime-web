@@ -46,6 +46,7 @@ class ProcessNotifications extends Command
                     }
                 }
             }
+            Cache::put('donghua:notifications:last_success',now()->timestamp,86400);
             $this->info("Queued: $queued; inbox: $inbox; pushes accepted: $sent");
             return self::SUCCESS;
         }finally{$lock->release();}

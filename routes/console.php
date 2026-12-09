@@ -8,3 +8,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 \Illuminate\Support\Facades\Schedule::command('donghua:notifications')->everyMinute()->withoutOverlapping(5);
+
+\Illuminate\Support\Facades\Schedule::call(function(){
+    \App\Models\MobileToken::where('expires_at','<=',now())->delete();
+    \App\Models\PushDelivery::whereIn('status',['sent','failed','cancelled'])->where('updated_at','<',now()->subDays(30))->delete();
+})->name('donghua:prune-expired')->daily()->withoutOverlapping();

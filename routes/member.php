@@ -1,5 +1,6 @@
 <?php
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\AccountMailController;
 use App\Http\Controllers\MemberNotificationController;
 use App\Http\Middleware\RequireMember;
 use Illuminate\Support\Facades\Route;
@@ -27,4 +28,13 @@ Route::controller(MemberController::class)->name('member.')->group(function(){
         Route::post('/account/ratings/{id}','rating')->whereNumber('id')->name('rating');
         Route::delete('/account/ratings/{id}','removeRating')->whereNumber('id')->name('rating.remove');
     });
+});
+
+Route::controller(AccountMailController::class)->group(function(){
+    Route::get('/forgot-password','forgot')->name('password.request');
+    Route::post('/forgot-password','send')->middleware('throttle:member-auth')->name('password.email');
+    Route::get('/reset-password/{token}','resetForm')->name('password.reset');
+    Route::post('/reset-password','reset')->middleware('throttle:member-auth')->name('password.update');
+    Route::get('/verify-email/{id}/{hash}','verify')->whereNumber('id')->middleware(['signed:relative','throttle:member-auth'])->name('verification.verify');
+    Route::post('/account/resend-verification','resend')->middleware([RequireMember::class,'throttle:member-sensitive'])->name('verification.send');
 });

@@ -14,7 +14,7 @@ class CatalogController extends Controller
 {
     public function index(Request $request)
     {
-        $q=trim((string)$request->query('q',''));
+        $q=trim(is_string($request->query('q'))?$request->query('q'):'');
         $animes=Anime::with('studio')->withCount('seasons')->when($q!=='',fn($b)=>$b->where('title','like','%'.Str::limit($q,100,'').'%'))->latest('id')->paginate(20)->withQueryString();
         return view('admin.catalog.index',compact('animes','q'));
     }
@@ -131,7 +131,7 @@ class CatalogController extends Controller
         }
         $d['is_published']=$r->boolean('is_published');
         if($d['is_published'] && !$sources) throw ValidationException::withMessages(['sources'=>'Add at least one authorized video before publishing.']);
-        $d['published_at']=!empty($d['published_at']) ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d\TH:i',$d['published_at'],'UTC') : ($d['is_published'] ? now() : null);
+        $d['published_at']=!empty($d['published_at']) ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d\TH:i',$d['published_at'],'UTC') : ($d['is_published'] ? ($episode?->published_at ?? now()) : null);
         $d['thumbnail_url']=Media::save($r,'thumbnail_url');
         DB::transaction(function() use($d,$season,$episode,$sources){
             $record=$episode ?? $season->episodes()->make();

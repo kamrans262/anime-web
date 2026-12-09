@@ -1,0 +1,46 @@
+name: Verify Donghua4All
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root_ci_only
+          MYSQL_DATABASE: donghua_test
+          MYSQL_USER: donghua
+          MYSQL_PASSWORD: donghua_ci_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, dom, xml, curl, pdo_sqlite, pdo_mysql, gd, openssl, fileinfo
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env && php artisan key:generate && php artisan config:clear
+      - run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php artisan view:cache && php artisan view:clear
+      - run: php artisan route:cache && php artisan route:clear
+      - if: matrix.database == 'sqlite'
+        run: vendor/bin/phpunit
+      - if: matrix.database == 'mysql'
+        run: vendor/bin/phpunit -c phpunit.mysql.xml
+      - run: composer audit --locked

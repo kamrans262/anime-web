@@ -11,7 +11,10 @@ final class Media
     {
         return [
             $field=>['nullable','string','max:2048',function($attribute,$value,$fail) {
-                if (preg_match('~^/storage/catalog/[a-zA-Z0-9]+\.(?:jpg|jpeg|png|webp)$~D',$value)) return;
+                if (preg_match('~^/storage/catalog/[a-zA-Z0-9]+\.(?:jpg|jpeg|png|webp)$~D',$value)) {
+                    if(!Storage::disk('public')->exists(substr($value,9)))$fail('Uploaded image not found.');
+                    return;
+                }
                 $url=parse_url($value);
                 if (!filter_var($value,FILTER_VALIDATE_URL) || ($url['scheme']??'')!=='https' || isset($url['user']) || isset($url['pass'])) $fail('Enter a public HTTPS image URL.');
             }],

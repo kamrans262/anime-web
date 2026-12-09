@@ -21,7 +21,8 @@ final class Accounts
     public static function create(array $data): User
     {
         // Explicit allowlist; never accept role or activation from public input.
-        return User::create(['name'=>$data['name'],'email'=>strtolower($data['email']),'password'=>$data['password']])->refresh();
+        try{return User::create(['name'=>$data['name'],'email'=>strtolower($data['email']),'password'=>$data['password']])->refresh();}
+        catch(\Illuminate\Database\UniqueConstraintViolationException){throw ValidationException::withMessages(['email'=>'This email is already registered.']);}
     }
     public static function login(string $email,string $password): User
     {

@@ -42,7 +42,7 @@ class PublicSiteController extends Controller
     {
         abort_if($items->currentPage()>$items->lastPage(),404);
         if($items->isEmpty()) $r->attributes->set('seo.noindex',true);
-        $query=$r->query(); if(($query['page']??null)==='1')unset($query['page']);
+        $query=[]; if($items->currentPage()>1)$query['page']=$items->currentPage();
         return $url.($query ? '?'.http_build_query($query,'','&',PHP_QUERY_RFC3986) : '');
     }
     public function home(Request $r)

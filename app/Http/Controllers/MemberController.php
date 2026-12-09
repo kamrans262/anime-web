@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Services\Members\{Accounts,Library};
+use App\Services\Members\{Accounts,Library,AccountMail};
 use App\Models\Anime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,15 +15,17 @@ class MemberController extends Controller
     }
     public function registerForm(Request $r)
     {
+        abort_unless(AccountMail::registrationOpen(),403,'Registration is currently closed.');
         if($r->user()?->isMemberActive())return redirect()->route('member.account');
         return view('member.auth',['register'=>true]);
     }
     public function register(Request $r)
     {
+        abort_unless(AccountMail::registrationOpen(),403,'Registration is currently closed.');
         if($r->user()?->canAccessAdmin())abort(403);
         $r->merge(['email'=>strtolower(is_string($r->input('email'))?$r->input('email'):'')]);
         $u=Accounts::create($r->validate(Accounts::registerRules()));
-        Auth::login($u);$r->session()->regenerate();
+        Auth::login($u);$r->session()->regenerate();AccountMail::sendVerification($u);
         return redirect()->route('member.account');
     }
     public function login(Request $r)

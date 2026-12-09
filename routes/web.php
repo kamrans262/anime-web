@@ -19,6 +19,7 @@ Route::controller(PublicSiteController::class)->group(function(){
     Route::get('/random','random')->name('site.random');
     Route::get('/bookmarks','bookmarks')->name('site.bookmarks');
 });
+Route::get('/robots.txt',\App\Http\Controllers\RobotsController::class)->name('robots');
 Route::get('/sitemap.xml',[SitemapController::class,'index'])->name('sitemap.index');
 Route::get('/sitemaps/{type}-{page}.xml',[SitemapController::class,'show'])->whereIn('type',['pages','anime','seasons','episodes','articles','genres'])->whereNumber('page')->name('sitemap.show');
 require __DIR__.'/admin.php';
