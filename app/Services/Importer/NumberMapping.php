@@ -8,7 +8,7 @@ final class NumberMapping
 {
     public static function resolve(ImportCatalog $catalog,array $input=[]): array
     {
-        $saved=$catalog->number_mapping??[];
+        $saved=array_map(static fn($m)=>['season'=>(int)$m['season'],'offset'=>(int)$m['offset']],$catalog->number_mapping??[]);
         $mapping=$saved;
         // Older jobs used identity numbering; lock that convention for already mapped seasons.
         $legacy=$catalog->anime_id && !$saved && ImportBatch::where('catalog_id',$catalog->id)->exists();
@@ -28,7 +28,8 @@ final class NumberMapping
                 self::fail('Previously confirmed numbering cannot be changed. Existing permanent episode URLs are protected.');
             $mapping[$n]=$next;
         }
-        foreach($input as $n=>$unused) if(!isset($known[$n]) && (!isset($saved[$n]) || $unused!==$saved[$n])) self::fail('Unknown source season.');
+        foreach($input as $n=>$unused) if(!isset($known[$n]) && (!isset($saved[$n]) || !is_array($unused) ||
+            (string)($unused['season']??'')!==(string)$saved[$n]['season'] || (string)($unused['offset']??'')!==(string)$saved[$n]['offset'])) self::fail('Unknown source season.');
         $seen=[];
         foreach($catalog->payload['seasons'] as $season) foreach($season['episodes'] as $ep) {
             if($ep['kind']!=='full') continue;

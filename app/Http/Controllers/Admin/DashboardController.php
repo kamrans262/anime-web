@@ -26,6 +26,7 @@ class DashboardController extends Controller
             'traffic'=>$admin?Analytics::report(7):null,
             'recentEpisodes'=>Episode::with('season.anime')->latest('id')->limit(6)->get(),
             'indexingEnabled'=>PublicSeo::enabled(),
+            'importAlertCount'=>$admin?app(\App\Services\Importer\ImportAlerts::class)->unreadCount():null,
         ]);
     }
 }

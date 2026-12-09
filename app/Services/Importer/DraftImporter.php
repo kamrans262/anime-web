@@ -21,7 +21,14 @@ final class DraftImporter
 
     public static function digest(ImportCatalog $catalog): string
     {
-        return hash('sha256',json_encode([$catalog->payload,$catalog->number_mapping],JSON_THROW_ON_ERROR));
+        return hash('sha256',json_encode(self::canonical([$catalog->payload,$catalog->number_mapping]),JSON_THROW_ON_ERROR));
+    }
+
+    private static function canonical(mixed $value): mixed
+    {
+        if(!is_array($value)) return $value;
+        if(!array_is_list($value)) ksort($value);
+        return array_map(self::canonical(...),$value);
     }
 
     public function comparison(ImportCatalog $catalog, ?Anime $anime, array $input=[]): array

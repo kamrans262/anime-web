@@ -3,6 +3,7 @@
 // Set a URL only for a documented catalog feed whose owner has permitted this use.
 // Competitor website URLs are NOT feed endpoints. All integrations default to disabled.
 return [
+    'health_checks_enabled'=>env('IMPORTER_HEALTH_CHECKS_ENABLED',false),
     'feeds'=>[
         'donghuastream'=>['url'=>env('IMPORTER_DONGHUASTREAM_FEED'),'authorized'=>env('IMPORTER_DONGHUASTREAM_AUTHORIZED',false)],
         'animexin'=>['url'=>env('IMPORTER_ANIMEXIN_FEED'),'authorized'=>env('IMPORTER_ANIMEXIN_AUTHORIZED',false)],

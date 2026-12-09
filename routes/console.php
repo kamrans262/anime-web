@@ -17,3 +17,5 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('donghua:import-process')->everyMinute()->withoutOverlapping(5);
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-scan')->everyMinute()->withoutOverlapping(2);
+
+\Illuminate\Support\Facades\Schedule::command('donghua:import-health')->everyFiveMinutes()->withoutOverlapping(5);

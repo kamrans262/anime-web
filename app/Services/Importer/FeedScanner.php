@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Cache;
 
 final class FeedScanner
 {
-    public function __construct(private FeedTransport $transport,private CatalogSnapshot $snapshot,private DraftImporter $importer) {}
+    public function __construct(private FeedTransport $transport,private CatalogSnapshot $snapshot,private DraftImporter $importer,private ImportAlerts $alerts) {}
 
     public function enabled(string $provider): bool
     {
@@ -30,7 +30,9 @@ final class FeedScanner
                 foreach(ImportCatalog::where('provider',$provider)->whereIn('external_key',array_column($titles,'key'))->with('anime')->get() as $catalog) {
                     if(!$catalog->anime) { $unmapped++; continue; }
                     try {
-                        $missing+=collect($this->importer->comparison($catalog,$catalog->anime))->where('status','missing')->count();
+                        $rows=$this->importer->comparison($catalog,$catalog->anime);
+                        $missing+=collect($rows)->where('status','missing')->count();
+                        $this->alerts->record($catalog,$rows);
                     } catch(\Illuminate\Validation\ValidationException $e) { $conflicts++; }
                 }
                 return ImportScan::create(['provider'=>$provider,'status'=>'success','titles'=>count($titles),'created_by'=>$userId,

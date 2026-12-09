@@ -184,7 +184,8 @@ class ImporterTest extends TestCase
         $this->assertFalse($episode->is_published);
         $this->assertSame(0,Episode::published()->count());
         $catalog->refresh();
-        $this->assertSame($map[1],$catalog->number_mapping[1]);
+        $this->assertSame($map[1]['season'],$catalog->number_mapping[1]['season']);
+        $this->assertSame($map[1]['offset'],$catalog->number_mapping[1]['offset']);
         $this->post(route('admin.importer.queue',$catalog),[
             'target'=>(string)$anime->id,'digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1',
             'mapping'=>[1=>['season'=>3,'offset'=>99]],
@@ -250,5 +251,51 @@ class ImporterTest extends TestCase
         $this->get(route('admin.importer.health'))->assertOk()->assertSee('metadata available');
         $source->source_url='https://www.youtube-nocookie.com/embed/abcdefghijk'; $source->save();
         $this->get(route('admin.importer.health'))->assertOk()->assertSee('Not checked');
+    }
+
+    public function test_saved_mapping_ignores_json_object_key_order(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $batch=$this->queue($catalog,'new',['metadata_only'=>'1']);
+        $catalog->refresh();
+        $digest=DraftImporter::digest($catalog);
+        $map=$catalog->number_mapping;
+        foreach($map as &$m) $m=['offset'=>$m['offset'],'season'=>$m['season']];
+        unset($m);
+        $catalog->number_mapping=$map;
+        $this->assertSame($digest,DraftImporter::digest($catalog));
+        $this->assertSame(['season'=>1,'offset'=>0],\App\Services\Importer\NumberMapping::resolve($catalog)[1]);
+    }
+
+    public function test_alerts_are_deduplicated_and_health_checks_are_bounded(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $batch=$this->queue($catalog,'new',['metadata_only'=>'1']);
+        $catalog->refresh();
+        $alerts=app(\App\Services\Importer\ImportAlerts::class);
+        $rows=app(DraftImporter::class)->comparison($catalog,$batch->anime);
+        $alerts->record($catalog,$rows);
+        $alerts->record($catalog,$rows);
+        $this->assertSame(3,$alerts->unreadCount());
+        $this->get('/admin')->assertOk()->assertSee('3 unread missing episode alerts');
+        $this->get(route('admin.importer.alerts'))->assertOk()->assertSee('Example Donghua');
+        $this->post(route('admin.importer.alerts.read'))->assertRedirect();
+        $this->assertSame(0,$alerts->unreadCount());
+        $alerts->record($catalog,$rows);
+        $this->assertSame(0,$alerts->unreadCount());
+        $season=$batch->anime->seasons()->where('number',1)->firstOrFail();
+        for($i=1;$i<=3;$i++) {
+            $episode=$season->episodes()->create(['number'=>$i,'is_published'=>false]);
+            $episode->sources()->create(['provider'=>'youtube','source_url'=>'https://www.youtube-nocookie.com/embed/abcdefghijk','language'=>'en','rights_confirmed'=>true,'position'=>0]);
+        }
+        $this->artisan('donghua:import-health')->assertSuccessful();
+        $this->assertDatabaseCount('import_source_checks',0);
+        config(['importer.health_checks_enabled'=>true]);
+        $this->mock(FeedTransport::class)->shouldReceive('get')->times(2)->andReturn('{"type":"video","html":"fixture"}');
+        $this->artisan('donghua:import-health',['--limit'=>100])->assertSuccessful();
+        $this->assertDatabaseCount('import_source_checks',2);
+        $this->assertDatabaseCount('episode_sources',3);
     }
 }

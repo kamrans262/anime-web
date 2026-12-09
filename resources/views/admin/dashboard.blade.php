@@ -11,6 +11,9 @@ $metrics=[
 $memberCount!==null?['label'=>'Members','value'=>$memberCount,'note'=>'Registered accounts','icon'=>'users','color'=>'green']:['label'=>'Editorial content','value'=>$articleCount,'note'=>'Articles and guides','icon'=>'content','color'=>'green'],
 ];
 @endphp
+@if($importAlertCount!==null)
+<section class="card" style="margin-top:18px"><div class="toolbar"><div><h2>Importer alerts</h2><p class="muted">{{ $importAlertCount }} unread missing episode alerts from authorized catalog scans.</p></div><a class="btn secondary" href="{{ route('admin.importer.alerts') }}">View alerts</a><a class="btn secondary" href="{{ route('admin.importer.index') }}">Content Importer</a></div></section>
+@endif
 <div class="metrics">
 @foreach($metrics as $metric)
 <section class="card metric"><div class="metric-head">{{ $metric['label'] }}<span class="metric-icon {{ $metric['color'] }}">@include('admin.icon',['name'=>$metric['icon']])</span></div><div class="metric-number">{{ number_format($metric['value']) }}</div><div class="metric-note">{{ $metric['note'] }}</div></section>
