@@ -1,0 +1,3 @@
+@if($ad=$adSlots->get($placement))
+<section class="sponsor-slot sponsor-{{ $placement }}" aria-label="Advertisement"><span class="sponsor-caption">Advertisement</span><a href="{{ $ad->target_url }}" target="_blank" rel="sponsored noopener noreferrer"><img src="{{ $ad->image_url }}" alt="{{ $ad->title }}" loading="lazy" decoding="async" @if($placement==='sidebar') width="300" height="250" @else width="728" height="90" @endif></a></section>
+@endif

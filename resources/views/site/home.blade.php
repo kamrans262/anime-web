@@ -18,6 +18,8 @@
 @endif
 @endsection
 @section('content')
+@include('site.advertisement',['placement'=>'home_below_hero'])
+@if($popular->isNotEmpty())<section class="panel"><div class="section-head"><h2>Popular This Week</h2></div><div class="grid popular-grid">@foreach($popular as $item)@include('site.anime-card',['item'=>$item])@endforeach</div></section>@endif
 @if($featured->isEmpty())<div class="home-heading" aria-hidden="true">Discover Chinese Animation</div>@endif
 <section class="panel"><div class="section-head"><h2>Latest Releases</h2><a class="small-link" href="/donghua">View All</a></div>@if($latest->isEmpty())<div class="no-content">New episodes will appear here when published.</div>@else<div class="grid">@foreach($latest as $item)@include('site.episode-card',['item'=>$item])@endforeach</div>@endif</section>
 <section class="panel"><div class="section-head"><h2>Explore Donghua</h2></div>@if($recent->isEmpty())<div class="no-content">The catalog is being prepared. Check back for new series.</div>@else<div class="grid">@foreach($recent as $item)@include('site.anime-card',['item'=>$item])@endforeach</div>@endif</section>

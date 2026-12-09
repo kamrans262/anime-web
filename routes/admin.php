@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\Admin\EditorialController;
 use App\Http\Controllers\Admin\MemberController;
+use App\Http\Controllers\Admin\{NotificationController,MonetizationController};
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::middleware('can:manage-users')->group(function(){
             Route::get('/users',[MemberController::class,'index'])->name('users.index');
+            Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
+            Route::post('/notifications',[NotificationController::class,'store'])->middleware('throttle:6,1')->name('notifications.store');
+            Route::get('/monetization',[MonetizationController::class,'index'])->name('monetization.index');
+            Route::put('/monetization/ads/{placement}',[MonetizationController::class,'update'])->name('monetization.ads');
             Route::patch('/users/{user}/status',[MemberController::class,'status'])->name('users.status');
         });
         Route::middleware('can:manage-content')->controller(EditorialController::class)->group(function(){

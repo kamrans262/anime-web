@@ -18,9 +18,12 @@ class PublicSiteController extends Controller
     {
         $meta+=['image'=>null,'canonical'=>Url::absolute($r->path()==='/' ? '/' : '/'.$r->path())];
         if($crumbs && count($crumbs)>1) $schema[]=PublicSeo::breadcrumbs($crumbs);
+        $id=match($view){'anime'=>$data['anime']->id,'season'=>$data['season']->id,'episode'=>$data['episode']->id,'article'=>$data['article']->id,default=>0};
+        $r->attributes->set('analytics.page',[$view,$id]);
         return view('site.'.$view,$data+compact('meta','crumbs','schema')+[
             'noindex'=>!PublicSeo::mayIndex($r),
             'sidebarAnime'=>Anime::published()->latest('id')->limit(8)->get(),
+            'adSlots'=>\App\Services\Monetization\Ads::active(),
             'sidebarGenres'=>Genre::whereHas('animes',fn($q)=>$q->published())->orderBy('name')->limit(35)->get(),
         ]);
     }
@@ -47,8 +50,9 @@ class PublicSiteController extends Controller
         $featured=Season::featured()->whereNotNull('banner_url')->with(['anime','latestPublishedEpisode'])->limit(12)->get();
         $latest=Episode::published()->with('season.anime')->orderByDesc('published_at')->orderByDesc('id')->limit(20)->get();
         $recent=Anime::published()->latest('id')->limit(10)->get();
+        $popular=\App\Services\Monetization\Analytics::popular(7,5);
         if($recent->isEmpty()) $r->attributes->set('seo.noindex',true);
-        return $this->render($r,'home',compact('featured','latest','recent'),$this->basic('Chinese Animation','Discover Chinese animation, browse donghua seasons and find the latest published episodes.',Url::route('public.home')),[],[['@type'=>'WebSite','name'=>'Donghua4All','url'=>Url::route('public.home')]]);
+        return $this->render($r,'home',compact('featured','latest','recent','popular'),$this->basic('Chinese Animation','Discover Chinese animation, browse donghua seasons and find the latest published episodes.',Url::route('public.home')),[],[['@type'=>'WebSite','name'=>'Donghua4All','url'=>Url::route('public.home')]]);
     }
     public function catalog(Request $r,?string $genre=null)
     {

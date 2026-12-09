@@ -1,4 +1,5 @@
 <aside>
+@include('site.advertisement',['placement'=>'sidebar'])
 @if($sidebarAnime->isNotEmpty())<section class="panel"><div class="section-head"><h2>Recently Added</h2></div><div class="rank-list">@foreach($sidebarAnime as $item)<a class="rank" href="{{ \App\Services\Catalog\PublicUrls::anime($item) }}">@include('site.poster',['title'=>$item->title,'image'=>$item->poster_url,'label'=>null,'play'=>false])<div><strong>{{ $item->title }}</strong><small>{{ ucfirst($item->status) }}</small></div></a>@endforeach</div></section>@endif
 @if($sidebarGenres->isNotEmpty())<section class="panel"><div class="section-head"><h2>Genres</h2></div><div class="genre-list">@foreach($sidebarGenres as $genre)<a class="btn secondary" href="{{ route('public.genre',['genre'=>$genre->slug],false) }}">{{ $genre->name }}</a>@endforeach</div></section>@endif
 <section class="panel"><div class="section-head"><h2>Explore</h2></div><div class="link-row"><a class="btn secondary" href="/articles">Articles &amp; Guides</a><a class="btn secondary" href="/schedule">Weekly Schedule</a></div></section>

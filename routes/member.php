@@ -1,5 +1,6 @@
 <?php
 use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MemberNotificationController;
 use App\Http\Middleware\RequireMember;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,10 @@ Route::controller(MemberController::class)->name('member.')->group(function(){
     Route::middleware([RequireMember::class,'auth.session'])->group(function(){
         Route::post('/logout','logout')->name('logout');
         Route::get('/account','account')->name('account');
+        Route::get('/account/notifications',[MemberNotificationController::class,'index'])->name('notifications');
+        Route::post('/account/notifications/read-all',[MemberNotificationController::class,'readAll'])->name('notifications.all');
+        Route::post('/account/notifications/{id}/read',[MemberNotificationController::class,'read'])->whereNumber('id')->name('notifications.read');
+        Route::put('/account/notification-preferences',[MemberNotificationController::class,'preferences'])->name('notifications.preferences');
         Route::patch('/account','update')->name('update');
         Route::put('/account/password','password')->middleware('throttle:member-sensitive')->name('password');
         Route::get('/account/{kind}','library')->whereIn('kind',['bookmarks','follows','history'])->name('library');

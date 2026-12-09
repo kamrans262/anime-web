@@ -17,7 +17,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    protected $attributes = ['role' => 'member', 'is_active' => true];
+    protected $attributes = ['role' => 'member', 'is_active' => true, 'episode_notifications'=>true, 'announcement_notifications'=>false, 'push_notifications'=>false];
 
     public function isMemberActive(): bool
     {
@@ -45,6 +45,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'episode_notifications'=>'boolean','announcement_notifications'=>'boolean','push_notifications'=>'boolean',
         ];
     }
 }

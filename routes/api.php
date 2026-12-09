@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\EditorialController;
-use App\Http\Controllers\Api\V1\{AccountController,LibraryController};
+use App\Http\Controllers\Api\V1\{AccountController,LibraryController,NotificationController,AdsController};
 use App\Http\Middleware\MemberToken;
 
 Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
@@ -20,7 +20,17 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
         Route::post('/register',[AccountController::class,'register']);
         Route::post('/login',[AccountController::class,'login']);
     });
+    Route::get('/ads',[AdsController::class,'index']);
     Route::middleware(MemberToken::class)->group(function(){
+        Route::controller(NotificationController::class)->group(function(){
+            Route::get('/notifications','index');
+            Route::post('/notifications/read-all','readAll');
+            Route::patch('/notifications/{id}/read','read')->whereNumber('id');
+            Route::get('/notification-preferences','preferences');
+            Route::put('/notification-preferences','updatePreferences');
+            Route::put('/devices','device')->middleware('throttle:member-sensitive');
+            Route::delete('/devices','removeDevice');
+        });
         Route::get('/me',[AccountController::class,'me']);
         Route::patch('/me',[AccountController::class,'update']);
         Route::post('/auth/logout',[AccountController::class,'logout']);

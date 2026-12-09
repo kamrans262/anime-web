@@ -1,0 +1,17 @@
+@extends('admin.layout')
+@section('title','Monetization')
+@section('content')
+<main class="main"><div class="toolbar"><h1>Monetization</h1><div class="form-actions" style="margin-top:0"><a class="btn {{ $days===7?'':'secondary' }}" href="{{ route('admin.monetization.index',['days'=>7]) }}">7 days</a><a class="btn {{ $days===30?'':'secondary' }}" href="{{ route('admin.monetization.index',['days'=>30]) }}">30 days</a></div></div>
+@include('admin.catalog.feedback')
+<p class="muted">Website page views are server-rendered page requests with basic bot filtering, not unique visitors, video plays or ad impressions. Cached requests may not be recorded. Earnings are not estimated.</p>
+<div class="grid"><section class="card"><h2>Page views</h2><div class="stat">{{ number_format($total) }}</div><span class="muted">Last {{ $days }} days</span></section><section class="card"><h2>Episode page views</h2><div class="stat">{{ number_format($byKind['episode']??0) }}</div><span class="muted">Not video playback counts</span></section><section class="card"><h2>Advertisements</h2><div class="stat">{{ $ads->where('enabled',true)->count() }}</div><span class="muted">{{ config('donghua.ads_enabled')?'Display enabled':'Global display disabled' }}</span></section></div>
+<section class="card"><h2>Daily page views</h2>@php($max=max(1,max(array_column($daily,'views'))))@foreach($daily as $day)<div style="display:grid;grid-template-columns:95px 1fr 70px;align-items:center;gap:10px;padding:5px 0"><span class="muted">{{ $day['day'] }}</span><div style="height:12px;background:#eee;border-radius:4px"><div style="height:12px;background:#dc2626;border-radius:4px;width:{{ round(100*$day['views']/$max,2) }}%"></div></div><span style="text-align:right">{{ number_format($day['views']) }}</span></div>@endforeach</section>
+<section class="card next"><h2>Most viewed donghua</h2><p class="muted">Ranked by recorded episode-page views.</p>@forelse($popular as $anime)<div class="list-row"><div class="list-copy"><strong>{{ $loop->iteration }}. {{ $anime->title }}</strong></div><span>{{ number_format($anime->page_views) }} views</span></div>@empty<p class="muted">No recorded episode-page views yet.</p>@endforelse</section>
+<section class="card next"><h2>Advertisement placements</h2><p class="muted">Direct sponsor banners only. No executable ad code, overlays or redirects. Add an authorized HTTPS banner and destination. Global ADS_ENABLED must be enabled on the server before banners appear.</p>
+@foreach($slots as $key=>$label)@php($ad=$ads->get($key))<details><summary>{{ $label }} · {{ $ad?->enabled?'Enabled':'Disabled' }}</summary><form method="post" action="{{ route('admin.monetization.ads',$key) }}">@csrf @method('PUT')
+<div class="field"><label for="title-{{ $key }}">Sponsor name</label><input name="title" id="title-{{ $key }}" maxlength="120" value="{{ $ad?->title }}"></div>
+<div class="field"><label for="image-{{ $key }}">Banner image URL</label><input name="image_url" id="image-{{ $key }}" type="url" value="{{ $ad?->image_url }}" placeholder="https://..."></div>
+<div class="field"><label for="target-{{ $key }}">Destination URL</label><input name="target_url" id="target-{{ $key }}" type="url" value="{{ $ad?->target_url }}" placeholder="https://..."></div>
+<input type="hidden" name="enabled" value="0"><label class="check"><input name="enabled" type="checkbox" value="1" @checked($ad?->enabled)> Enable placement</label><button class="btn">Save Advertisement</button></form></details>@endforeach
+</section></main>
+@endsection
