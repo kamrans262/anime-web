@@ -34,7 +34,7 @@
 <form method="post" action="{{ route('admin.importer.website.series') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
-<div class="field"><label for="slug">Series identifier from its public /anime/ page</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="example-title" required maxlength="151" pattern="[a-z0-9][a-z0-9-]*"></div>
+<div class="field"><label for="slug">Series identifier from its public series page</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="example-title" required maxlength="151" pattern="[a-z0-9][a-z0-9-]*"></div>
 <button class="btn secondary">Inspect series</button>
 </form>
 @endif
@@ -57,6 +57,9 @@
 @csrf
 <input type="hidden" name="token" value="{{ $token }}">
 <h2>{{ $series['title'] }}</h2>
+@if(isset($series['source_season']))
+<p class="help">Rendered source season: {{ $series['source_season'] }}. Only this visible season was inspected; numbered buttons are not proof of release or playback availability.</p>
+@endif
 <p class="muted">{{ count($series['episodes']) }} conservative number candidates. {{ collect($comparison)->where('status','missing')->count() }} mapped missing candidates (unmapped titles are not compared). {{ $series['conflicts'] }} duplicate-number conflicts excluded. Missing or dynamic listings are not inferred.</p>
 <div class="form-grid">
 <div class="field"><label>Source season number</label><input type="number" name="season" value="{{ $sourceSeason??1 }}" min="1" max="999" required></div>

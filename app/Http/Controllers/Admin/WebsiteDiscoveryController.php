@@ -44,7 +44,7 @@ class WebsiteDiscoveryController extends Controller
         catch(ValidationException $e) { $comparison=[]; }
         $token=Str::random(48);
         Cache::put('donghua-discovery-review-'.$r->user()->id.'-'.$token,['provider'=>$provider,'slug'=>$d['slug'],'series'=>$series],now()->addMinutes(15));
-        return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>true,'titles'=>[],'series'=>$series,'token'=>$token,'page'=>1,'slug'=>$d['slug'],'comparison'=>collect($comparison)->keyBy('number')->all(),'sourceSeason'=>$catalog?->payload['seasons'][0]['number']??1]);
+        return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>true,'titles'=>[],'series'=>$series,'token'=>$token,'page'=>1,'slug'=>$d['slug'],'comparison'=>collect($comparison)->keyBy('number')->all(),'sourceSeason'=>$series['source_season']??$catalog?->payload['seasons'][0]['number']??1]);
     }
 
     public function stage(Request $r,WebsiteDiscovery $web,CatalogSnapshot $validator,DraftImporter $importer)
@@ -56,6 +56,7 @@ class WebsiteDiscoveryController extends Controller
         $saved=Cache::get($key);
         if(!$saved || !$web->enabled($saved['provider'])) throw ValidationException::withMessages(['token'=>'Review expired or website permission was disabled.']);
         $series=$saved['series']; $episodes=[];
+        if(isset($series['source_season']) && $series['source_season']!==(int)$d['season']) throw ValidationException::withMessages(['season'=>'Use the season identified in the visible episode listing.']);
         foreach($series['episodes'] as $ep) if($r->boolean('all')||in_array($ep['number'],array_map('intval',$d['episodes']??[]),true)) {
             // Administrator explicitly confirms full episode status. No player URL is taken from the website.
             $episodes[]=['number'=>$ep['number'],'kind'=>'full','sources'=>[]];

@@ -15,6 +15,7 @@ final class WebsiteMonitor
         if(!$catalog->anime_id) return [];
         $sourceSeason=$catalog->payload['seasons'][0]['number']??null;
         if(!$sourceSeason) return [];
+        if(isset($series['source_season']) && $series['source_season']!==$sourceSeason) throw ValidationException::withMessages(['mapping'=>'Observed website season differs from the saved source season.']);
         $mapping=NumberMapping::resolve($catalog);
         $anime=$catalog->anime;
         if(!$anime) return [];

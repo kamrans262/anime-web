@@ -119,4 +119,19 @@ HTML;
         $rows=$parser->episodes($this->series(),'donghuastream.org','example-series1');
         $this->assertSame([1,2],array_column($rows['episodes'],'number'));
     }
+
+    public function test_animecube_visible_episode_buttons_are_season_scoped(): void
+    {
+        $html='<html><h1>Example Cube</h1><h2>Season 5 Episode 162</h2><section><h3>All Episodes</h3><button>Episodes</button><button>PV</button><button aria-selected="true">Season 5</button><button>162</button><button>163</button><button disabled>164</button><button hidden>165</button></section><button>999</button></html>';
+        $data=(new WebsiteCatalogParser())->episodes($html,'animecube.live','example-cube');
+        $this->assertSame(5,$data['source_season']);
+        $this->assertSame([162,163],array_column($data['episodes'],'number'));
+    }
+
+    public function test_animecube_conflicting_season_is_rejected(): void
+    {
+        $html='<html><h1>Example Cube</h1><h2>Season 5 Episode 1</h2><section><h3>All Episodes</h3><button aria-selected="true">Season 2</button><button>1</button></section></html>';
+        $this->expectException(\RuntimeException::class);
+        (new WebsiteCatalogParser())->episodes($html,'animecube.live','example-cube');
+    }
 }
