@@ -1,0 +1,113 @@
+<?php
+namespace Tests\Feature;
+
+use App\Models\{ImportBatch,ImportCatalog,User};
+use App\Services\Importer\{DraftImporter,FeedTransport,RobotsPolicy,WebsiteCatalogParser};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class WebsiteDiscoveryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(): User
+    {
+        $user=User::factory()->create(); $user->forceFill(['role'=>'admin'])->save();
+        return $user;
+    }
+
+    // Deliberately synthetic fixtures: these do not certify the external site's current markup.
+    private function series(): string
+    {
+        return <<<'HTML'
+<html><body><h1>Example Series</h1>
+<a href="/example-series-episode-1-english-subtitles">1 Example Series Episode 1 English subtitles</a>
+<a href="/example-series-episode-2-english-subtitles">2 Example Series Episode 2 English subtitles</a>
+<a href="/example-series-episode-3-preview">3 Example Series Episode 3 Preview</a>
+<a href="/example-series-episode-4">42 Example Series Episode 4</a>
+<a href="/example-series-episode-5">5 Example Series Episode 6</a>
+<a href="/example-series-episode-7-a">7 Example Series Episode 7</a>
+<a href="/example-series-episode-7-b">7 Example Series Episode 7</a>
+<a href="https://unrelated.example/example-series-episode-8">8 Example Series Episode 8</a>
+<a href="/other-series-episode-9">Other Series Episode 9</a>
+<a href="/example-series-episode-10">Example Series Episode 10.5</a>
+<a href="/example-series-episode-11">Example Series Episode 11-12</a>
+<script>irrelevant</script><iframe src="https://video.example/player"></iframe>
+</body></html>
+HTML;
+    }
+
+    public function test_parser_only_returns_unambiguous_factual_candidates(): void
+    {
+        $parser=new WebsiteCatalogParser();
+        $rows=$parser->episodes($this->series(),'anime4i.com','example-series');
+        $this->assertSame('Example Series',$rows['title']);
+        $this->assertSame([1,2],array_column($rows['episodes'],'number'));
+        $this->assertSame(1,$rows['conflicts']);
+        $catalog=$parser->titles('<html><body><a href="/anime/example-series"><span>Ep 2</span><h2>Example Series</h2><span>Episode 2</span></a><a href="https://other.example/anime/fake">Fake</a><a href="/anime/list-mode/">List mode</a></body></html>','anime4i.com');
+        $this->assertSame([['slug'=>'example-series','title'=>'Example Series','latest_candidate'=>2]],$catalog);
+    }
+
+    public function test_robots_policy_is_conservative(): void
+    {
+        $robots="User-agent: *\nDisallow: /wp-admin/\nDisallow: /anime/private*\nUser-agent: Donghua4All-Catalog\nDisallow: /anime/blocked$\n";
+        $this->assertTrue(RobotsPolicy::allows($robots,'/anime/example-series'));
+        $this->assertFalse(RobotsPolicy::allows($robots,'/anime/private-title'));
+        $this->assertFalse(RobotsPolicy::allows($robots,'/anime/blocked'));
+        $this->assertFalse(RobotsPolicy::allows('<html>Access denied</html>','/anime/'));
+        $this->assertFalse(RobotsPolicy::allows("User-agent: *\nDisallow: /\nAllow: /anime/",'/anime/'));
+        $this->assertFalse(RobotsPolicy::allows("User-agent: *\nCrawl-delay: 120\n",'/anime/'));
+    }
+
+    public function test_disabled_website_does_not_contact_network(): void
+    {
+        $this->actingAs($this->admin());
+        $this->mock(FeedTransport::class)->shouldNotReceive('document');
+        $this->get(route('admin.importer.website'))->assertOk()->assertSee('Website browsing is disabled');
+        $this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertForbidden();
+        $this->assertDatabaseCount('import_catalogs',0);
+    }
+
+    public function test_permitted_browse_stage_and_monitor_do_not_import_unverified_media(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=1&order=update','text/html')
+            ->andReturn('<html><a href="/anime/example-series"><h2>Example Series</h2></a></html>');
+        $this->post(route('admin.importer.website.browse'),['provider'=>'anime4i','page'=>1])->assertOk()->assertSee('Example Series');
+        Cache::forget('donghua-web-discovery-anime4i');
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
+        $response=$this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertOk()->assertSee('2 conservative number candidates');
+        $token=$response->viewData('token');
+        $this->post(route('admin.importer.website.stage'),['token'=>$token,'season'=>1,'type'=>'series','status'=>'ongoing','episodes'=>[1]])->assertSessionHasErrors('confirmed');
+        $this->post(route('admin.importer.website.stage'),['token'=>$token,'season'=>1,'type'=>'series','status'=>'ongoing','confirmed'=>'1','episodes'=>[1]])->assertRedirect()->assertSessionHasNoErrors();
+        $catalog=ImportCatalog::firstOrFail();
+        $this->assertSame('web:example-series',$catalog->external_key);
+        $this->assertSame([1],array_column($catalog->payload['seasons'][0]['episodes'],'number'));
+        $this->assertDatabaseCount('animes',0);
+        $this->post(route('admin.importer.queue',$catalog),['target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseCount('episodes',1);
+        Cache::forget('donghua-web-discovery-anime4i');
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
+        $this->artisan('donghua:import-web-monitor')->assertSuccessful();
+        $this->assertDatabaseHas('import_alerts',['catalog_id'=>$catalog->id,'source_episode'=>2,'kind'=>'website_candidate']);
+        $this->assertDatabaseCount('episodes',1);
+        $this->assertDatabaseCount('episode_sources',0);
+        $this->assertSame('observed',$catalog->fresh()->web_scan_status);
+    }
+
+    public function test_robots_denied_never_fetches_catalog_and_reserved_keys_are_rejected(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $this->mock(FeedTransport::class)->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /");
+        $this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertSessionHasErrors('website');
+        $snapshot=['animes'=>[['key'=>'web:example-series','title'=>'Example Series','type'=>'series','status'=>'ongoing','seasons'=>[['number'=>1,'episodes'=>[]]]]]];
+        $this->post(route('admin.importer.stage'),['provider'=>'anime4i','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasErrors('snapshot');
+        $this->assertDatabaseCount('import_catalogs',0);
+    }
+}

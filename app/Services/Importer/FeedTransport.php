@@ -10,6 +10,17 @@ class FeedTransport
 
     public function get(string $url): string
     {
+        return $this->fetch($url,'application/json');
+    }
+
+    public function document(string $url,string $format): string
+    {
+        if(!in_array($format,['text/html','text/plain'],true)) throw new RuntimeException('Invalid document format.');
+        return $this->fetch($url,$format);
+    }
+
+    private function fetch(string $url,string $accept): string
+    {
         $p=parse_url($url);
         if(!is_array($p) || ($p['scheme']??'')!=='https' || isset($p['user']) || isset($p['pass']) ||
             isset($p['port']) || isset($p['fragment']) || !filter_var($url,FILTER_VALIDATE_URL))
@@ -45,7 +56,7 @@ class FeedTransport
                 CURLOPT_NOPROXY=>'*',
                 CURLOPT_RESOLVE=>[$host.':443:'.$addresses[0]],
                 CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
-                CURLOPT_HTTPHEADER=>['Accept: application/json'],
+                CURLOPT_HTTPHEADER=>['Accept: '.$accept],
                 CURLOPT_USERAGENT=>'Donghua4All-Catalog/1.0',
                 CURLOPT_WRITEFUNCTION=>function($handle,string $chunk)use(&$body){
                     if(strlen($body)+strlen($chunk)>self::MAX_BYTES) return 0;

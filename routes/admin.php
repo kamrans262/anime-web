@@ -19,6 +19,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('can:manage-users')->group(function(){
             Route::prefix('importer')->name('importer.')->controller(\App\Http\Controllers\Admin\ImporterController::class)->group(function(){
                 Route::get('/','index')->name('index');
+                Route::get('/website',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'index'])->name('website');
+                Route::post('/website/browse',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'browse'])->middleware('throttle:5,1')->name('website.browse');
+                Route::post('/website/series',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'series'])->middleware('throttle:5,1')->name('website.series');
+                Route::post('/website/stage',[\App\Http\Controllers\Admin\WebsiteDiscoveryController::class,'stage'])->middleware('throttle:5,1')->name('website.stage');
                 Route::get('/alerts',[\App\Http\Controllers\Admin\ImportAlertController::class,'index'])->name('alerts');
                 Route::post('/alerts/read',[\App\Http\Controllers\Admin\ImportAlertController::class,'read'])->middleware('throttle:10,1')->name('alerts.read');
                 Route::get('/health',[\App\Http\Controllers\Admin\SourceHealthController::class,'index'])->name('health');

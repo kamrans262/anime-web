@@ -12,7 +12,7 @@ $memberCount!==null?['label'=>'Members','value'=>$memberCount,'note'=>'Registere
 ];
 @endphp
 @if($importAlertCount!==null)
-<section class="card" style="margin-top:18px"><div class="toolbar"><div><h2>Importer alerts</h2><p class="muted">{{ $importAlertCount }} unread missing episode alerts from authorized catalog scans.</p></div><a class="btn secondary" href="{{ route('admin.importer.alerts') }}">View alerts</a><a class="btn secondary" href="{{ route('admin.importer.index') }}">Content Importer</a></div></section>
+<section class="card" style="margin-top:18px"><div class="toolbar"><div><h2>Importer alerts</h2><p class="muted">{{ $importAlertCount }} unread missing episode alerts from authorized catalog scans and website observations.</p></div><a class="btn secondary" href="{{ route('admin.importer.alerts') }}">View alerts</a><a class="btn secondary" href="{{ route('admin.importer.index') }}">Content Importer</a></div></section>
 @endif
 <div class="metrics">
 @foreach($metrics as $metric)

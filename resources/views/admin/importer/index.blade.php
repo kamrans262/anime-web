@@ -14,7 +14,7 @@
 </ul></div>
 @endif
 <div class="card" style="margin-bottom:18px">
-<h2>Catalog source</h2>
+<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$provider==='licensed'?'donghuastream':$provider]) }}">Browse permitted website</a></div>
 <div class="form-actions">
 @foreach($providers as $key=>$name)
 <a class="btn {{ $provider===$key?'':'secondary' }}" href="{{ route('admin.importer.index',['provider'=>$key]) }}">{{ $name }}</a>
@@ -46,6 +46,9 @@
 <form method="get" class="inline-search" action="{{ route('admin.importer.index') }}"><input type="hidden" name="provider" value="{{ $provider }}"><input name="q" value="{{ $q }}" placeholder="Search catalog" aria-label="Search catalog"><button class="btn secondary">Search</button></form></div>
 @forelse($catalogs as $catalog)
 <div class="list-row"><div class="list-copy"><strong>{{ $catalog->title }}</strong><span class="muted">{{ $catalog->anime?'Mapped to '.$catalog->anime->title:'Not mapped' }} · Updated {{ $catalog->updated_at->diffForHumans() }}</span>
+@if($catalog->web_checked_at)
+<small class="muted">Website observation: {{ $catalog->web_checked_at->diffForHumans() }} · {{ str_replace('_',' ',$catalog->web_scan_status??'unknown') }}</small>
+@endif
 <div style="margin-top:5px">
 @if($comparisons[$catalog->id]['conflict'])
 <span class="pill">Numbering conflict — review required</span>

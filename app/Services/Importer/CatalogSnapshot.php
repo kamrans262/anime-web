@@ -25,7 +25,7 @@ final class CatalogSnapshot
     }
 
     /** Validated input only. Never fetch, execute or store remote HTML. */
-    public function parse(string $json): array
+    public function parse(string $json,bool $website=false): array
     {
         if (strlen($json)>2000000) throw ValidationException::withMessages(['snapshot'=>'Snapshot exceeds 2 MB.']);
         try { $raw=json_decode($json,true,64,JSON_THROW_ON_ERROR); }
@@ -78,6 +78,7 @@ final class CatalogSnapshot
         ])->validate();
         $count=0;
         foreach ($data['animes'] as &$anime) {
+            if(str_starts_with($anime['key'],'web:')!==$website) throw ValidationException::withMessages(['snapshot'=>'The web: key namespace is reserved for reviewed website discovery.']);
             $seasons=[];
             foreach ($anime['seasons'] as &$season) {
                 $sn=(int)$season['number'];
