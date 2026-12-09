@@ -73,6 +73,10 @@ final class DraftImporter
                     $episode['number']=$dest['number']; $chosen[$dest['season']][]=$episode;
                 }
             }
+            if($sources && str_starts_with($catalog->external_key,'web:') && !WebsiteDiscovery::mediaPermitted($catalog->provider)) {
+                foreach($chosen as $episodes) foreach($episodes as $episode) if(!empty($episode['sources']))
+                    throw ValidationException::withMessages(['authorize_sources'=>'Website media discovery permission is disabled; review approved sources separately.']);
+            }
             if(!$chosen && !$metadataOnly) throw ValidationException::withMessages(['episodes'=>'Select at least one full episode.']);
             if($metadataOnly) $chosen=[];
             if($create) {
@@ -162,6 +166,8 @@ final class DraftImporter
                         $existing=$season->episodes()->where('number',$item->number)->lockForUpdate()->first();
                         $data=$item->payload;
                         if($data['kind']!=='full') return;
+                        if($batch->sources_authorized && !empty($data['sources']) && str_starts_with($batch->catalog->external_key,'web:') &&
+                            !WebsiteDiscovery::mediaPermitted($batch->catalog->provider)) throw new \RuntimeException('Website media permission disabled.');
                         if($existing && !$batch->append_sources) return;
                         $episode=$existing??$season->episodes()->create(['number'=>$item->number,'title'=>$data['title']??null,
                             'description'=>$data['description']??null,'thumbnail_url'=>$data['thumbnail_url']??null,'is_published'=>false]);

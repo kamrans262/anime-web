@@ -26,3 +26,5 @@ Artisan::command('inspire', function () {
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-push')->everyMinute()->withoutOverlapping(5);
 \Illuminate\Support\Facades\Schedule::command('donghua:import-push --prune')->daily()->withoutOverlapping(10);
+
+\Illuminate\Support\Facades\Schedule::command('donghua:import-web-media')->everyMinute()->withoutOverlapping(5);

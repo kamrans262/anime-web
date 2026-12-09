@@ -54,7 +54,8 @@ final class WebsiteMonitor
                 $this->alerts->record($catalog,$rows,'website_candidate');
                 $status='observed';
             }
-        } catch(ValidationException $e) { $status='mapping_conflict'; }
+        } catch(WebsiteCooldown $e) { return 'cooldown'; }
+        catch(ValidationException $e) { $status='mapping_conflict'; }
         catch(\Throwable $e) { /* Never log remote documents or query strings. */ }
         $catalog->update(['web_checked_at'=>now(),'web_scan_status'=>$status]);
         return $status;

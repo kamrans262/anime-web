@@ -12,6 +12,9 @@
 @endif
 <div class="card" style="margin-bottom:18px">
 <h2>Destination anime</h2>
+@if(str_starts_with($catalog->external_key,'web:'))
+<p><a class="btn secondary" href="{{ route('admin.importer.website.media',$catalog) }}">Discover authorized video sources</a></p>
+@endif
 @if($catalog->anime)
 <p>Saved mapping: <strong>{{ $catalog->anime->title }}</strong></p>
 @endif

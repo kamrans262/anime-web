@@ -14,6 +14,28 @@ final class WebsiteDiscovery
             in_array($provider,['donghuastream','animexin','anime4i','lucifer','animecube'],true);
     }
 
+    public static function mediaPermitted(string $provider): bool
+    {
+        return in_array($provider,['donghuastream','animexin','anime4i','lucifer'],true) &&
+            config('importer.websites.'.$provider.'.authorized')===true &&
+            config('importer.websites.'.$provider.'.media_authorized')===true;
+    }
+
+    public function episodeMedia(string $provider,string $slug,int $number,string $path): array
+    {
+        if(!self::mediaPermitted($provider)) throw new RuntimeException('Authorized media discovery is disabled.');
+        if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||$number<1||$number>100000||strlen($path)>255)
+            throw new RuntimeException('Invalid reviewed episode identity.');
+        $prefixes=array_unique([$slug,preg_replace('/-20[0-9]{2}$/','',$slug)]);
+        if($provider==='donghuastream' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1);
+        $prefixPattern=implode('|',array_map(fn($s)=>preg_quote($s,'~'),$prefixes));
+        if(!preg_match('~^/(?:'.$prefixPattern.')-episode-'.preg_quote((string)$number,'~').'(?:-[a-z0-9-]+)?/?$~D',$path)||
+            preg_match('/\b(?:preview|trailer|teaser|upcoming|pv|special|recap)\b/i',$path))
+            throw new RuntimeException('Invalid reviewed episode path.');
+        [$html]=$this->fetch($provider,$path);
+        return (new MediaCandidateParser())->parse($html,$number);
+    }
+
     private function fetch(string $provider,string $path): array
     {
         if(!$this->enabled($provider)) throw new RuntimeException('Website discovery is disabled.');

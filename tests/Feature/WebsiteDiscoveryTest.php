@@ -156,4 +156,50 @@ HTML;
         $this->assertDatabaseCount('import_catalogs',0);
         $this->get(route('admin.importer.website.catalog',['provider'=>'anime4i']))->assertOk()->assertSee('Example Series');
     }
+
+    public function test_permissioned_media_discovery_stages_only_explicit_supported_embeds(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
+        $response=$this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertOk();
+        $this->post(route('admin.importer.website.stage'),[
+            'token'=>$response->viewData('token'),'season'=>1,'type'=>'series','status'=>'ongoing','confirmed'=>'1','episodes'=>[1],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $catalog=ImportCatalog::firstOrFail();
+        $this->assertSame('/example-series-episode-1-english-subtitles',$catalog->payload['seasons'][0]['episodes'][0]['external_path']);
+        $this->post(route('admin.importer.website.media.start',$catalog),['confirmed'=>'1'])->assertSessionHasErrors('media');
+        $this->assertDatabaseCount('import_website_media_scans',0);
+        config(['importer.websites.anime4i.media_authorized'=>true]);
+        $html='<html><h1>Example Series Episode 1</h1><main><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div id="video-sources"><a href="https://www.dailymotion.com/video/xfixture">Official backup</a><a href="https://video.example/player">Unsupported</a></div><iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk"></iframe><div hidden><iframe src="https://rumble.com/embed/vhidden/"></iframe></div><script>const hidden="https://rumble.com/embed/vscript/";</script><a href="https://rumble.com/embed/vunrelated/">Unrelated link</a></main></html>';
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/example-series-episode-1-english-subtitles','text/html')->andReturn($html);
+        $this->post(route('admin.importer.website.media.start',$catalog),['confirmed'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
+        Cache::forget('donghua-web-discovery-anime4i');
+        $this->artisan('donghua:import-web-media')->assertSuccessful();
+        $this->assertDatabaseHas('import_website_media_scans',['catalog_id'=>$catalog->id,'status'=>'completed','processed'=>1,'found'=>1,'added'=>2]);
+        $this->assertDatabaseCount('episode_sources',0);
+        $catalog->refresh();
+        $sources=$catalog->payload['seasons'][0]['episodes'][0]['sources'];
+        $this->assertSame(['https://www.youtube-nocookie.com/embed/abcdefghijk','https://www.dailymotion.com/embed/video/xfixture'],array_column($sources,'url'));
+        $this->assertSame(['other','other'],array_column($sources,'language'));
+        $this->get(route('admin.importer.website.media',$catalog))->assertOk()->assertSee('New candidate links');
+        config(['importer.websites.anime4i.media_authorized'=>false]);
+        $data=['target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1','authorize_sources'=>'1'];
+        $this->post(route('admin.importer.queue',$catalog),$data)->assertSessionHasErrors('authorize_sources');
+        $this->assertDatabaseCount('animes',0);
+        config(['importer.websites.anime4i.media_authorized'=>true]);
+        $this->post(route('admin.importer.queue',$catalog),$data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseCount('episodes',1);
+        $this->assertDatabaseCount('episode_sources',2);
+        $this->assertSame(0,\App\Models\Episode::published()->count());
+    }
+
+    public function test_media_parser_rejects_wrong_episode_identity(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        (new \App\Services\Importer\MediaCandidateParser())->parse('<html><h1>Example Series Episode 2</h1><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></html>',1);
+    }
 }

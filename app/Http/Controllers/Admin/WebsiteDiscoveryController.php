@@ -59,7 +59,9 @@ class WebsiteDiscoveryController extends Controller
         if(isset($series['source_season']) && $series['source_season']!==(int)$d['season']) throw ValidationException::withMessages(['season'=>'Use the season identified in the visible episode listing.']);
         foreach($series['episodes'] as $ep) if($r->boolean('all')||in_array($ep['number'],array_map('intval',$d['episodes']??[]),true)) {
             // Administrator explicitly confirms full episode status. No player URL is taken from the website.
-            $episodes[]=['number'=>$ep['number'],'kind'=>'full','sources'=>[]];
+            $candidate=['number'=>$ep['number'],'kind'=>'full','sources'=>[]];
+            if(is_string($ep['path']??null) && strlen($ep['path'])<=255 && preg_match('~^/[a-z0-9][a-z0-9-]*/?$~D',$ep['path'])) $candidate['external_path']=$ep['path'];
+            $episodes[]=$candidate;
         }
         $externalKey='web:'.$saved['slug'];
         $catalog=DB::transaction(function()use($saved,$externalKey,$series,$episodes,$d,$validator,$importer,$r){
@@ -70,7 +72,16 @@ class WebsiteDiscoveryController extends Controller
             throw ValidationException::withMessages(['season'=>'Use the previously confirmed source season.']);
         // Merge only previously confirmed factual listings. Do not remove earlier episodes or licensed feed data.
         $merged=collect($existing?->payload['seasons'][0]['episodes']??[])->keyBy('number');
-        foreach($episodes as $ep) if(!$merged->has($ep['number'])) $merged->put($ep['number'],$ep);
+        foreach($episodes as $ep) {
+            $previous=$merged->get($ep['number']);
+            if(!$previous) $merged->put($ep['number'],$ep);
+            elseif(!empty($ep['external_path'])) {
+                if(!empty($previous['external_path']) && $previous['external_path']!==$ep['external_path'])
+                    throw ValidationException::withMessages(['episodes'=>'An episode page path changed. Existing confirmed data was retained.']);
+                $previous['external_path']=$ep['external_path'];
+                $merged->put($ep['number'],$previous);
+            }
+        }
         $payload=['animes'=>[['key'=>$externalKey,'title'=>$series['title'],'type'=>$d['type'],'status'=>$d['status'],
             'seasons'=>[['number'=>(int)$d['season'],'episodes'=>$merged->sortKeys()->values()->all()]]]]];
         $titles=$validator->parse(json_encode($payload,JSON_THROW_ON_ERROR),true);
