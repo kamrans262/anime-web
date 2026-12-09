@@ -19,6 +19,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::middleware('can:manage-users')->group(function(){
             Route::prefix('importer')->name('importer.')->controller(\App\Http\Controllers\Admin\ImporterController::class)->group(function(){
                 Route::get('/','index')->name('index');
+                Route::get('/health',[\App\Http\Controllers\Admin\SourceHealthController::class,'index'])->name('health');
+                Route::post('/health/{source}',[\App\Http\Controllers\Admin\SourceHealthController::class,'check'])->middleware('throttle:4,1')->name('health.check');
                 Route::post('/scan','scan')->middleware('throttle:2,1')->name('scan');
                 Route::post('/snapshot','stage')->middleware('throttle:4,1')->name('stage');
                 Route::get('/catalog/{catalog}','review')->name('review');

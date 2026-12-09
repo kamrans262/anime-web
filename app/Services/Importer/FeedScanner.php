@@ -1,7 +1,7 @@
 <?php
 namespace App\Services\Importer;
 
-use App\Models\ImportScan;
+use App\Models\{ImportScan,ImportCatalog};
 use Illuminate\Support\Facades\Cache;
 
 final class FeedScanner
@@ -26,7 +26,15 @@ final class FeedScanner
                 $json=$this->transport->get(config('importer.feeds.'.$provider.'.url'));
                 $titles=$this->snapshot->parse($json);
                 $this->importer->stage($provider,$titles,$userId);
-                return ImportScan::create(['provider'=>$provider,'status'=>'success','titles'=>count($titles),'created_by'=>$userId]);
+                $missing=0; $unmapped=0; $conflicts=0;
+                foreach(ImportCatalog::where('provider',$provider)->whereIn('external_key',array_column($titles,'key'))->with('anime')->get() as $catalog) {
+                    if(!$catalog->anime) { $unmapped++; continue; }
+                    try {
+                        $missing+=collect($this->importer->comparison($catalog,$catalog->anime))->where('status','missing')->count();
+                    } catch(\Illuminate\Validation\ValidationException $e) { $conflicts++; }
+                }
+                return ImportScan::create(['provider'=>$provider,'status'=>'success','titles'=>count($titles),'created_by'=>$userId,
+                    'missing_episodes'=>$missing,'unmapped_titles'=>$unmapped,'message'=>$conflicts?$conflicts.' title mappings need review.':null]);
             } catch(\Throwable $e) {
                 // Do not store feed URLs, raw payloads or transport secrets in scan logs.
                 return ImportScan::create(['provider'=>$provider,'status'=>'failed','message'=>'Feed unavailable or invalid; previous catalog retained.','created_by'=>$userId]);

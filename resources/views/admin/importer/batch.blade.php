@@ -8,10 +8,11 @@
 @endif
 <div class="card" style="margin-bottom:18px">
 <h2>Import progress</h2>
-<progress max="{{ $batch->total }}" value="{{ $batch->processed }}" style="width:100%;accent-color:var(--red)"></progress>
+<progress max="{{ max(1,$batch->total) }}" value="{{ $batch->total?$batch->processed:1 }}" style="width:100%;accent-color:var(--red)"></progress>
 <p>{{ $batch->processed }} / {{ $batch->total }} processed</p>
 <div class="grid">
 <div><span class="muted">Created</span><div class="stat">{{ $batch->created }}</div></div>
+<div><span class="muted">Sources updated</span><div class="stat">{{ $batch->updated }}</div></div>
 <div><span class="muted">Skipped</span><div class="stat">{{ $batch->skipped }}</div></div>
 <div><span class="muted">Failed</span><div class="stat">{{ $batch->failed }}</div></div>
 </div>

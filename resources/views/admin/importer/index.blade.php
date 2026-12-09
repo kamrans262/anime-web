@@ -2,7 +2,7 @@
 @section('title','Content Importer')
 @section('content')
 <main class="main">
-<div class="toolbar"><div><h1>Content Importer</h1><p class="muted">Review external catalogs and import missing episodes into the existing library.</p></div></div>
+<div class="toolbar"><div><h1>Content Importer</h1><p class="muted">Review external catalogs and import missing episodes into the existing library.</p></div><a class="btn secondary" href="{{ route('admin.importer.health') }}">Source health</a></div>
 @if(session('success'))
 <div class="success">{{ session('success') }}</div>
 @endif
@@ -47,7 +47,9 @@
 @forelse($catalogs as $catalog)
 <div class="list-row"><div class="list-copy"><strong>{{ $catalog->title }}</strong><span class="muted">{{ $catalog->anime?'Mapped to '.$catalog->anime->title:'Not mapped' }} · Updated {{ $catalog->updated_at->diffForHumans() }}</span>
 <div style="margin-top:5px">
-@if($catalog->anime)
+@if($comparisons[$catalog->id]['conflict'])
+<span class="pill">Numbering conflict — review required</span>
+@elseif($catalog->anime)
 <span class="pill">{{ $comparisons[$catalog->id]['counts']['missing']??0 }} missing</span>
 <span class="pill">{{ $comparisons[$catalog->id]['counts']['draft']??0 }} existing drafts / unavailable</span>
 <span class="pill live">{{ $comparisons[$catalog->id]['counts']['exists']??0 }} published</span>
@@ -59,7 +61,7 @@
 @if($comparisons[$catalog->id]['examples']->isNotEmpty())
 <small class="muted">Missing examples:
 @foreach($comparisons[$catalog->id]['examples'] as $example)
-S{{ $example['season'] }} E{{ $example['number'] }}@if(!$loop->last), @endif
+S{{ $example['destination_season'] }} E{{ $example['destination_number'] }}@if(!$loop->last), @endif
 @endforeach
 </small>
 @endif
@@ -78,7 +80,7 @@ S{{ $example['season'] }} E{{ $example['number'] }}@if(!$loop->last), @endif
 </div>
 <div class="card" style="margin-bottom:18px"><h2>Recent feed scans</h2>
 @forelse($scans as $scan)
-<div class="list-row"><div class="list-copy"><strong>{{ ucfirst($scan->status) }} · {{ $scan->titles }} titles</strong><span class="muted">{{ $scan->created_at->diffForHumans() }} {{ $scan->message }}</span></div></div>
+<div class="list-row"><div class="list-copy"><strong>{{ ucfirst($scan->status) }} · {{ $scan->titles }} titles · {{ $scan->missing_episodes }} missing episodes · {{ $scan->unmapped_titles }} unmapped titles</strong><span class="muted">{{ $scan->created_at->diffForHumans() }} {{ $scan->message }}</span></div></div>
 @empty
 <div class="empty-state">No feed scans yet.</div>
 @endforelse

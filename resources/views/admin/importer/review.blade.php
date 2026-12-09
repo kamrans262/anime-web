@@ -14,17 +14,29 @@
 <h2>Destination anime</h2>
 @if($catalog->anime)
 <p>Saved mapping: <strong>{{ $catalog->anime->title }}</strong></p>
-@else
-<form method="get" action="{{ route('admin.importer.review',$catalog) }}" class="form-actions">
-<select name="anime_id" aria-label="Existing anime"><option value="">Select an existing anime to compare</option>
+@endif
+<form method="get" action="{{ route('admin.importer.review',$catalog) }}">
+@if(!$catalog->anime)
+<label for="anime_id">Existing anime (optional)</label><select id="anime_id" name="anime_id" aria-label="Existing anime"><option value="">Select an existing anime to compare</option>
 @foreach($animes as $anime)
 <option value="{{ $anime->id }}" @selected($target?->id===$anime->id)>{{ $anime->title }}</option>
 @endforeach
-</select><button class="btn secondary">Compare</button></form>
+</select>
 <p class="help">If no existing title is selected, you can create a new draft anime.</p>
 @endif
+<details open><summary>Season and episode numbering</summary>
+<p class="help">Destination episode = source episode + offset. For example, source episode 101 with offset -100 becomes episode 1. Saved mappings cannot be changed after import.</p>
+@foreach($catalog->payload['seasons'] as $season)
+@php($sourceNumber=$season['number'])
+<div class="form-grid" style="margin:10px 0">
+<div class="field"><label>Source season {{ $sourceNumber }} → destination season</label><input type="number" min="1" max="999" name="mapping[{{ $sourceNumber }}][season]" value="{{ $mapping[$sourceNumber]['season'] }}" required></div>
+<div class="field"><label>Episode offset</label><input type="number" min="-99999" max="99999" name="mapping[{{ $sourceNumber }}][offset]" value="{{ $mapping[$sourceNumber]['offset'] }}" required></div>
+</div>
+@endforeach
+<button class="btn secondary">Apply mapping & compare</button></details>
+</form>
 <div class="grid">
-<div><div class="muted">Missing (same numbering)</div><div class="stat">{{ $summary['missing']??0 }}</div></div>
+<div><div class="muted">Missing (mapped numbering)</div><div class="stat">{{ $summary['missing']??0 }}</div></div>
 <div><div class="muted">Existing episodes</div><div class="stat">{{ ($summary['exists']??0)+($summary['draft']??0) }}</div></div>
 <div><div class="muted">Excluded previews / uncertain</div><div class="stat">{{ $summary['excluded']??0 }}</div></div>
 </div>
@@ -32,6 +44,10 @@
 <form class="card" method="post" action="{{ route('admin.importer.queue',$catalog) }}">
 @csrf
 <input type="hidden" name="digest" value="{{ $digest }}">
+@foreach($catalog->payload['seasons'] as $season)
+<input type="hidden" name="mapping[{{ $season['number'] }}][season]" value="{{ $mapping[$season['number']]['season'] }}">
+<input type="hidden" name="mapping[{{ $season['number'] }}][offset]" value="{{ $mapping[$season['number']]['offset'] }}">
+@endforeach
 @if($target)
 <input type="hidden" name="target" value="{{ $target->id }}">
 <h2>Import into {{ $target->title }}</h2>
@@ -39,18 +55,34 @@
 <input type="hidden" name="target" value="new">
 <h2>Create new draft anime</h2>
 @endif
-<p class="muted">Imports are drafts. Existing records are skipped, never overwritten. The current importer preserves source season and episode numbers; if numbering differs, do not import until corrected.</p>
+<p class="muted">New records are drafts. Existing records are skipped unless you explicitly authorize appending additional video sources. Existing URLs and metadata never change.</p>
+@if(!$target)
+<label class="check"><input type="checkbox" name="metadata_only" value="1"> Create anime and seasons only (ignore episode selection)</label>
+@endif
+<details><summary>Optional licensed metadata</summary>
+<p class="help">For newly created records only. Review the submitted text and asset URLs before authorizing. Images remain public URLs; no images are downloaded.</p>
+<p>Studio: {{ $catalog->payload['studio']??'Not supplied' }} · Genres: {{ implode(', ',$catalog->payload['genres']??[]) }}</p>
+<p style="overflow-wrap:anywhere;white-space:pre-wrap">{{ $catalog->payload['description']??'No anime synopsis supplied' }}</p>
+<p style="overflow-wrap:anywhere">{{ $catalog->payload['poster_url']??'' }}</p>
+@foreach($catalog->payload['seasons'] as $season)
+<div class="source-box"><strong>Season {{ $season['number'] }} · {{ $season['title']??'' }}</strong><p style="white-space:pre-wrap">{{ $season['description']??'' }}</p><p style="overflow-wrap:anywhere">{{ $season['poster_url']??'' }} {{ $season['banner_url']??'' }}</p></div>
+@endforeach
+<label class="check"><input type="checkbox" name="metadata_authorized" value="1"> I have permission to use the supplied descriptions, images and metadata.</label>
+</details>
 <label class="check"><input type="checkbox" name="all" value="1"> Import all full episodes (otherwise select individual rows)</label>
 @foreach($rows as $row)
 <div class="list-row">
 <div class="list-copy">
 <label class="check">
-@if(in_array($row['status'],['missing','unmapped'],true))
+@if(in_array($row['status'],['missing','unmapped'],true) || ($row['kind']==='full' && $row['sources']))
 <input type="checkbox" name="episodes[]" value="{{ $row['season'] }}:{{ $row['number'] }}">
 @endif
-Season {{ $row['season'] }} · Episode {{ $row['number'] }} <span class="pill" style="margin-left:8px">{{ $row['status'] }}</span>
+S{{ $row['season'] }} E{{ $row['number'] }} → S{{ $row['destination_season'] }} E{{ $row['destination_number'] }} <span class="pill" style="margin-left:8px">{{ $row['status'] }}</span>
 </label>
 <small class="muted">{{ $row['kind'] }} · {{ count($row['sources']) }} candidate sources · {{ $row['title']??'No title supplied' }} · Listed release: {{ $row['release_date']??'Unknown' }}</small>
+@if($row['description'] || $row['thumbnail_url'])
+<details><summary>Review optional licensed episode metadata</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $row['description'] }}</p><p style="overflow-wrap:anywhere">{{ $row['thumbnail_url'] }}</p></details>
+@endif
 @if($row['sources'])
 <details><summary>Review candidate sources</summary>
 @foreach($row['sources'] as $source)
@@ -60,7 +92,7 @@ Season {{ $row['season'] }} · Episode {{ $row['number'] }} <span class="pill" s
 @endif
 </div></div>
 @endforeach
-<div class="field"><label class="check"><input type="checkbox" name="numbering_confirmed" value="1" required> I confirm the season and episode numbering matches the destination.</label><label class="check"><input type="checkbox" name="authorize_sources" value="1"> I have verified permission for every selected video source and want to attach them. Leave unchecked to import episode metadata only.</label></div>
+<div class="field"><label class="check"><input type="checkbox" name="numbering_confirmed" value="1" required> I confirm the season and episode numbering matches the destination.</label><label class="check"><input type="checkbox" name="authorize_sources" value="1"> I have verified permission for every selected video source and want to attach them. Leave unchecked to import episode metadata only.</label><label class="check"><input type="checkbox" name="append_sources" value="1"> Append newly authorized sources to existing selected episodes (maximum five total; do not replace existing sources).</label></div>
 <button type="submit" class="btn">Queue draft import</button>
 </form></main>
 @endsection

@@ -1,7 +1,7 @@
 <?php
 namespace App\Services\Importer;
 
-use App\Models\{Anime,ImportCatalog,ImportBatch,ImportBatchItem,Episode};
+use App\Models\{Anime,ImportCatalog,ImportBatch,ImportBatchItem,Episode,Studio,Genre};
 use App\Services\Catalog\VideoProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,45 +21,53 @@ final class DraftImporter
 
     public static function digest(ImportCatalog $catalog): string
     {
-        return hash('sha256',json_encode($catalog->payload,JSON_THROW_ON_ERROR));
+        return hash('sha256',json_encode([$catalog->payload,$catalog->number_mapping],JSON_THROW_ON_ERROR));
     }
 
-    public function comparison(ImportCatalog $catalog, ?Anime $anime): array
+    public function comparison(ImportCatalog $catalog, ?Anime $anime, array $input=[]): array
     {
+        $mapping=NumberMapping::resolve($catalog,$input);
         $existing=$anime?->seasons()->with(['episodes'=>fn($q)=>$q->select('id','season_id','number','is_published','published_at')
             ->withExists(['sources as has_approved_source'=>fn($s)=>$s->where('rights_confirmed',true)])])->get()->keyBy('number') ?? collect();
         $rows=[];
         foreach($catalog->payload['seasons'] as $season) {
-            $local=$existing->get($season['number']);
+            $local=$existing->get($mapping[$season['number']]['season']);
             $numbers=$local ? $local->episodes->keyBy('number') : collect();
             foreach($season['episodes'] as $episode) {
-                $record=$numbers->get($episode['number']);
+                $dest=NumberMapping::destination($mapping,$season['number'],$episode['number']);
+                $record=$numbers->get($dest['number']);
                 $isPublic=$record && $anime?->is_published && $local?->is_published && $record->is_published &&
                     $record->published_at && $record->published_at->lte(now()) && $record->has_approved_source;
-                $rows[]=['season'=>$season['number'],'number'=>$episode['number'],'kind'=>$episode['kind'],
+                $rows[]=['season'=>$season['number'],'number'=>$episode['number'],'kind'=>$episode['kind'],'destination_season'=>$dest['season'],'destination_number'=>$dest['number'],'episode_id'=>$record?->id,
                     'status'=>$episode['kind']!=='full'?'excluded':(!$anime?'unmapped':($record?($isPublic?'exists':'draft'):'missing')),
-                    'title'=>$episode['title']??null,'release_date'=>$episode['release_date']??null,'sources'=>$episode['sources']];
+                    'title'=>$episode['title']??null,'description'=>$episode['description']??null,'thumbnail_url'=>$episode['thumbnail_url']??null,'release_date'=>$episode['release_date']??null,'sources'=>$episode['sources']];
             }
         }
         return $rows;
     }
 
-    public function queue(ImportCatalog $catalog, ?int $animeId, bool $create, array $selection, bool $all, bool $sources, int $userId, string $digest): ImportBatch
+    public function queue(ImportCatalog $catalog, ?int $animeId, bool $create, array $selection, bool $all, bool $sources, int $userId, string $digest, array $input=[], bool $assets=false, bool $append=false, bool $metadataOnly=false): ImportBatch
     {
-        return DB::transaction(function() use($catalog,$animeId,$create,$selection,$all,$sources,$userId,$digest) {
+        return DB::transaction(function() use($catalog,$animeId,$create,$selection,$all,$sources,$userId,$digest,$input,$assets,$append,$metadataOnly) {
             $catalog=ImportCatalog::whereKey($catalog->id)->lockForUpdate()->firstOrFail();
             if(!hash_equals(self::digest($catalog),$digest)) throw ValidationException::withMessages(['episodes'=>'The snapshot changed. Reload the review before importing.']);
             if($create && ($catalog->anime_id || $animeId)) throw ValidationException::withMessages(['anime_id'=>'This catalog is mapped or an existing anime was selected.']);
             if(!$create && !$animeId) throw ValidationException::withMessages(['anime_id'=>'Choose an existing anime or explicitly create a new one.']);
             if($catalog->anime_id && (int)$catalog->anime_id!==$animeId) throw ValidationException::withMessages(['anime_id'=>'This catalog is mapped to another anime.']);
             $payload=$catalog->payload;
+            $mapping=NumberMapping::resolve($catalog,$input);
+            if($append && !$sources) throw ValidationException::withMessages(['authorize_sources'=>'Confirm source permission before appending.']);
+            if($metadataOnly && (!$create || $append)) throw ValidationException::withMessages(['target'=>'Metadata-only import requires a new anime.']);
             $chosen=[];
             foreach($payload['seasons'] as $season) foreach($season['episodes'] as $episode) {
                 if($episode['kind']==='full' && ($all || in_array($season['number'].':'.$episode['number'],$selection,true))) {
-                    $chosen[$season['number']][]=$episode;
+                    $dest=NumberMapping::destination($mapping,$season['number'],$episode['number']);
+                    $episode['external_season']=$season['number']; $episode['external_number']=$episode['number'];
+                    $episode['number']=$dest['number']; $chosen[$dest['season']][]=$episode;
                 }
             }
-            if(!$chosen) throw ValidationException::withMessages(['episodes'=>'Select at least one full episode.']);
+            if(!$chosen && !$metadataOnly) throw ValidationException::withMessages(['episodes'=>'Select at least one full episode.']);
+            if($metadataOnly) $chosen=[];
             if($create) {
                 $base=Str::limit(Str::slug($payload['title']) ?: 'donghua',180,'');
                 $slug=$base; $i=2;
@@ -70,19 +78,48 @@ final class DraftImporter
                 $anime=Anime::create(['title'=>$payload['title'],'slug'=>$slug,'original_title'=>$payload['original_title']??null,
                     'aliases'=>$payload['aliases']??null,'release_year'=>$payload['year']??null,'type'=>$payload['type'],
                     'status'=>$payload['status'],'is_published'=>false]);
+                if($assets) $this->applyMetadata($anime,$payload);
             } else $anime=Anime::whereKey($animeId)->lockForUpdate()->firstOrFail();
-            $catalog->anime_id=$anime->id; $catalog->save();
+            $catalog->anime_id=$anime->id; $catalog->number_mapping=$mapping; $catalog->save();
             $batch=ImportBatch::create(['catalog_id'=>$catalog->id,'anime_id'=>$anime->id,'created_by'=>$userId,
-                'total'=>array_sum(array_map('count',$chosen)),'status'=>'pending','sources_authorized'=>$sources]);
+                'total'=>array_sum(array_map('count',$chosen)),'status'=>$metadataOnly?'completed':'pending','sources_authorized'=>$sources,'append_sources'=>$append]);
+            if($metadataOnly) foreach($mapping as $m) $chosen[$m['season']]=[];
             foreach($chosen as $number=>$episodes) {
-                $season=$anime->seasons()->firstOrCreate(['number'=>$number],['title'=>'Season '.$number,'status'=>$payload['status'],'is_published'=>false]);
+                $attributes=['title'=>'Season '.$number,'status'=>$payload['status'],'is_published'=>false];
+                if($assets) {
+                    $originals=array_values(array_filter($payload['seasons'],fn($s)=>$mapping[$s['number']]['season']===$number));
+                    if(count($originals)===1) foreach(['title','description','poster_url','banner_url'] as $key)
+                        if(!empty($originals[0][$key])) $attributes[$key]=$originals[0][$key];
+                }
+                $season=$anime->seasons()->firstOrCreate(['number'=>$number],$attributes);
                 foreach($episodes as $episode) {
                     if(!$sources) $episode['sources']=[];
+                    if(!$assets) unset($episode['description'],$episode['thumbnail_url']);
                     $batch->items()->create(['season_id'=>$season->id,'number'=>$episode['number'],'payload'=>$episode,'status'=>'pending']);
                 }
             }
             return $batch;
         },3);
+    }
+
+    private function applyMetadata(Anime $anime,array $payload): void
+    {
+        foreach(['description','poster_url'] as $key) if(!empty($payload[$key])) $anime->{$key}=$payload[$key];
+        if(!empty($payload['studio'])) $anime->studio_id=$this->taxonomy(Studio::class,$payload['studio']);
+        $anime->save();
+        $ids=[];
+        foreach(array_unique($payload['genres']??[]) as $genre) $ids[]=$this->taxonomy(Genre::class,$genre);
+        $anime->genres()->syncWithoutDetaching($ids);
+    }
+
+    private function taxonomy(string $model,string $name): int
+    {
+        $existing=$model::where('name',$name)->first();
+        if($existing) return $existing->id;
+        $base=Str::limit(Str::slug($name) ?: 'tag',180,'');
+        $slug=$base; $n=2;
+        while($model::where('slug',$slug)->exists()) $slug=$base.'-'.$n++;
+        return $model::firstOrCreate(['name'=>$name],['slug'=>$slug])->id;
     }
 
     public function changeStatus(ImportBatch $batch,string $action): void
@@ -115,17 +152,25 @@ final class DraftImporter
                 try {
                     DB::transaction(function()use($batch,$item,&$status){
                         $season=$batch->anime->seasons()->whereKey($item->season_id)->lockForUpdate()->firstOrFail();
-                        if($season->episodes()->where('number',$item->number)->exists()) return;
+                        $existing=$season->episodes()->where('number',$item->number)->lockForUpdate()->first();
                         $data=$item->payload;
                         if($data['kind']!=='full') return;
-                        $episode=$season->episodes()->create(['number'=>$item->number,'title'=>$data['title']??null,'is_published'=>false]);
-                        if($batch->sources_authorized) foreach($data['sources'] as $position=>$source) {
+                        if($existing && !$batch->append_sources) return;
+                        $episode=$existing??$season->episodes()->create(['number'=>$item->number,'title'=>$data['title']??null,
+                            'description'=>$data['description']??null,'thumbnail_url'=>$data['thumbnail_url']??null,'is_published'=>false]);
+                        $old=$episode->sources()->get();
+                        $urls=$old->pluck('source_url')->all();
+                        $position=$old->isEmpty()?0:((int)$old->max('position')+1);
+                        $added=0;
+                        if($batch->sources_authorized) foreach($data['sources'] as $source) {
                             $normalized=VideoProvider::normalize($source['url']);
                             if(!$normalized) throw new \RuntimeException('Unsupported source');
+                            if(in_array($normalized['embed_url'],$urls,true) || count($urls)>=5) continue;
                             $episode->sources()->create(['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],
-                                'language'=>$source['language'],'quality'=>$source['quality'],'rights_confirmed'=>true,'position'=>$position]);
+                                'language'=>$source['language'],'quality'=>$source['quality'],'rights_confirmed'=>true,'position'=>$position++]);
+                            $urls[]=$normalized['embed_url']; $added++;
                         }
-                        $status='created';
+                        $status=$existing?($added?'updated':'skipped'):'created';
                     });
                 } catch (\Throwable $e) {
                     // Roll back the inner transaction. Never expose source URLs or exception details.

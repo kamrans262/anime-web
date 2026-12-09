@@ -154,4 +154,101 @@ class ImporterTest extends TestCase
             }
         }
     }
+
+    public function test_number_mapping_and_licensed_metadata_are_preserved(): void
+    {
+        $this->actingAs($this->staff());
+        $snapshot=$this->snapshot();
+        $a=&$snapshot['animes'][0];
+        $a['description']='Original licensed synopsis';
+        $a['poster_url']='https://images.example.org/poster.webp';
+        $a['studio']='Example Studio';
+        $a['genres']=['Fantasy','Action'];
+        $a['seasons'][0]['banner_url']='https://images.example.org/banner.webp';
+        $a['seasons'][0]['episodes'][0]['description']='Authorized episode description';
+        $a['seasons'][0]['episodes'][0]['thumbnail_url']='https://images.example.org/episode.webp';
+        $this->post(route('admin.importer.stage'),['provider'=>'licensed','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasNoErrors();
+        $catalog=ImportCatalog::firstOrFail();
+        $map=[1=>['season'=>3,'offset'=>100],2=>['season'=>4,'offset'=>0]];
+        $this->get(route('admin.importer.review',$catalog).'?'.http_build_query(['mapping'=>$map]))->assertOk()->assertSee('E101');
+        $batch=$this->queue($catalog,'new',['mapping'=>$map,'metadata_authorized'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $anime=$batch->anime;
+        $this->assertSame('Original licensed synopsis',$anime->description);
+        $this->assertSame('Example Studio',$anime->studio->name);
+        $this->assertSame(2,$anime->genres()->count());
+        $season=$anime->seasons()->where('number',3)->firstOrFail();
+        $this->assertSame('https://images.example.org/banner.webp',$season->banner_url);
+        $episode=$season->episodes()->where('number',101)->firstOrFail();
+        $this->assertSame('Authorized episode description',$episode->description);
+        $this->assertFalse($episode->is_published);
+        $this->assertSame(0,Episode::published()->count());
+        $catalog->refresh();
+        $this->assertSame($map[1],$catalog->number_mapping[1]);
+        $this->post(route('admin.importer.queue',$catalog),[
+            'target'=>(string)$anime->id,'digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1',
+            'mapping'=>[1=>['season'=>3,'offset'=>99]],
+        ])->assertSessionHasErrors('mapping');
+    }
+
+    public function test_number_mapping_collision_is_rejected_before_creating_anime(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $this->post(route('admin.importer.queue',$catalog),[
+            'target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1',
+            'mapping'=>[1=>['season'=>1,'offset'=>0],2=>['season'=>1,'offset'=>0]],
+        ])->assertSessionHasErrors('mapping');
+        $this->assertDatabaseCount('animes',0);
+        $this->assertDatabaseCount('import_batches',0);
+    }
+
+    public function test_metadata_only_import_and_append_sources_are_explicit(): void
+    {
+        $this->actingAs($this->staff());
+        $catalog=$this->stage();
+        $batch=$this->queue($catalog,'new',['metadata_only'=>'1']);
+        $this->assertSame('completed',$batch->status);
+        $this->assertDatabaseCount('seasons',2);
+        $this->assertDatabaseCount('episodes',0);
+        $anime=$batch->anime;
+        $season=$anime->seasons()->where('number',1)->firstOrFail();
+        $ep=$season->episodes()->create(['number'=>1,'title'=>'Keep this title','is_published'=>true,'published_at'=>now()]);
+        $primary=$ep->sources()->create(['provider'=>'rumble','source_url'=>'https://rumble.com/embed/vexample/','rights_confirmed'=>true,'position'=>0,'language'=>'en']);
+        $catalog->refresh();
+        $this->post(route('admin.importer.queue',$catalog),[
+            'target'=>(string)$anime->id,'digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1','append_sources'=>'1',
+        ])->assertSessionHasErrors('authorize_sources');
+        $this->get(route('admin.importer.review',$catalog))->assertOk();
+        $batch=$this->queue($catalog,(string)$anime->id,['all'=>'0','episodes'=>['1:1'],'append_sources'=>'1','authorize_sources'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertSame(1,$batch->fresh()->updated);
+        $this->assertSame(2,$ep->sources()->count());
+        $this->assertSame($primary->id,$ep->sources()->firstOrFail()->id);
+        $this->assertSame('Keep this title',$ep->fresh()->title);
+        $this->assertTrue($ep->fresh()->is_published);
+        $catalog->refresh();
+        $repeat=$this->queue($catalog,(string)$anime->id,['all'=>'0','episodes'=>['1:1'],'append_sources'=>'1','authorize_sources'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertSame(1,$repeat->fresh()->skipped);
+        $this->assertSame(2,$ep->sources()->count());
+    }
+
+    public function test_source_health_check_is_non_destructive(): void
+    {
+        $this->actingAs($this->staff());
+        $batch=$this->queue($this->stage(),'new',['authorize_sources'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $source=\App\Models\EpisodeSource::firstOrFail();
+        $this->get(route('admin.importer.health'))->assertOk()->assertSee('Not checked');
+        $this->mock(FeedTransport::class)->shouldReceive('get')->once()
+            ->with(\Mockery::on(fn($url)=>str_starts_with($url,'https://www.youtube.com/oembed?')))
+            ->andReturn('{"type":"video","html":"fixture"}');
+        $this->post(route('admin.importer.health.check',$source))->assertRedirect(route('admin.importer.health'));
+        $this->assertDatabaseHas('import_source_checks',['episode_source_id'=>$source->id,'status'=>'metadata_available']);
+        $this->assertDatabaseCount('episode_sources',1);
+        $this->get(route('admin.importer.health'))->assertOk()->assertSee('metadata available');
+        $source->source_url='https://www.youtube-nocookie.com/embed/abcdefghijk'; $source->save();
+        $this->get(route('admin.importer.health'))->assertOk()->assertSee('Not checked');
+    }
 }
