@@ -83,7 +83,7 @@ final class WebsiteCatalogParser
         $rows=[]; $conflicts=[];
         // Some season pages include a release year in their series slug, while episode links omit it.
         $prefixes=array_unique([$slug,preg_replace('/-20[0-9]{2}$/','',$slug)]);
-        if($host==='donghuastream.org' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1);
+        if($host==='donghuastream.org' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1); // legacy parser fixture only
         foreach($xpath->query('//a[@href]') as $a) {
             $link=$this->link($a,$host);
             if(!$link) continue;
@@ -94,7 +94,7 @@ final class WebsiteCatalogParser
             // Require the series slug prefix, matching title number, no decimal/range.
             if(isset($link['query'])) continue;
             $prefixPattern=implode('|',array_map(fn($s)=>preg_quote($s,'~'),$prefixes));
-            if(!preg_match('~^/(?:'.$prefixPattern.')-episode-([1-9][0-9]{0,5})(?:-[a-z0-9-]+)?/?$~D',$path,$m)) continue;
+            if(!preg_match('~^/'.($host==='chineseanimetv.com'?'watch/':'').'(?:'.$prefixPattern.')-episode-([1-9][0-9]{0,5})(?:-[a-z0-9-]+)?/?$~D',$path,$m)) continue;
             $n=(int)$m[1]; if($n>100000) continue;
             preg_match_all('/\bepisode\s+([1-9][0-9]{0,5})(?![0-9.]|\s*[-–]\s*\d)/i',$label,$matches);
             $numbers=array_unique(array_map('intval',$matches[1]));

@@ -14,7 +14,7 @@ class WebsiteCatalogController extends Controller
 
     public function index(Request $r,WebsiteCatalogCrawler $crawler)
     {
-        $providers=$this->providers(); $provider=$r->query('provider','anime4i');
+        $providers=$this->providers(); $provider=$r->query('provider','donghuaworld');
         abort_unless(is_string($provider)&&isset($providers[$provider]),404);
         $q=$r->query('q',''); $q=is_string($q)?mb_substr(trim($q),0,100):'';
         $candidates=DB::table('import_website_candidates')->where('provider',$provider)

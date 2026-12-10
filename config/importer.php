@@ -13,19 +13,18 @@ return [
     'health_checks_enabled'=>env('IMPORTER_HEALTH_CHECKS_ENABLED',false),
     // Optional permissioned factual-metadata browsing; separate from licensed media feeds.
     'websites'=>[
-        'donghuastream'=>['host'=>'donghuastream.org','catalog'=>'/anime/','pagination'=>true,'authorized'=>env('IMPORTER_DONGHUASTREAM_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_DONGHUASTREAM_MEDIA_AUTHORIZED',false)],
-        'animexin'=>['host'=>'animexin.dev','catalog'=>'/anime/','pagination'=>true,'authorized'=>env('IMPORTER_ANIMEXIN_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_ANIMEXIN_MEDIA_AUTHORIZED',false)],
-        'anime4i'=>['host'=>'anime4i.com','catalog'=>'/anime','pagination'=>true,'authorized'=>env('IMPORTER_ANIME4I_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_ANIME4I_MEDIA_AUTHORIZED',false)],
-        'lucifer'=>['host'=>'luciferdonghua.org','catalog'=>'/anime/','pagination'=>true,'authorized'=>env('IMPORTER_LUCIFER_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_LUCIFER_MEDIA_AUTHORIZED',false)],
-        // Series path observed; catalog index and dynamic episode markup are not verified.
-        'animecube'=>['host'=>'animecube.live','catalog'=>null,'pagination'=>false,'authorized'=>env('IMPORTER_ANIMECUBE_WEB_AUTHORIZED',false)],
+        'donghuaworld'=>['host'=>'donghuaworld.com','catalog'=>'/anime/','pagination'=>true,'series_prefix'=>'/anime/','series_suffix'=>'/','query'=>['order'=>'update','post_type'=>'anime'],'authorized'=>env('IMPORTER_DONGHUAWORLD_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_DONGHUAWORLD_MEDIA_AUTHORIZED',false)],
+        'chineseanimetv'=>['host'=>'chineseanimetv.com','catalog'=>'/anime-list','pagination'=>false,'series_prefix'=>'/anime/','series_suffix'=>'','authorized'=>env('IMPORTER_CHINESEANIMETV_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_CHINESEANIMETV_MEDIA_AUTHORIZED',false)],
+        // The public homepage was observable; a paginated catalog endpoint was not verified.
+        'donghua4k'=>['host'=>'donghua4k.net','catalog'=>'/','pagination'=>false,'series_prefix'=>'/anime/','series_suffix'=>'/','authorized'=>env('IMPORTER_DONGHUA4K_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_DONGHUA4K_MEDIA_AUTHORIZED',false)],
+        'animexin'=>['host'=>'animexin.dev','catalog'=>'/anime/','pagination'=>true,'series_prefix'=>'/','series_suffix'=>'/','query'=>['order'=>'update'],'authorized'=>env('IMPORTER_ANIMEXIN_WEB_AUTHORIZED',false),'media_authorized'=>env('IMPORTER_ANIMEXIN_MEDIA_AUTHORIZED',false)],
     ],
+    // Separate licensed feeds remain optional. Retired websites cannot be scanned.
     'feeds'=>[
-        'donghuastream'=>['url'=>env('IMPORTER_DONGHUASTREAM_FEED'),'authorized'=>env('IMPORTER_DONGHUASTREAM_AUTHORIZED',false)],
+        'donghuaworld'=>['url'=>env('IMPORTER_DONGHUAWORLD_FEED'),'authorized'=>env('IMPORTER_DONGHUAWORLD_AUTHORIZED',false)],
+        'chineseanimetv'=>['url'=>env('IMPORTER_CHINESEANIMETV_FEED'),'authorized'=>env('IMPORTER_CHINESEANIMETV_AUTHORIZED',false)],
+        'donghua4k'=>['url'=>env('IMPORTER_DONGHUA4K_FEED'),'authorized'=>env('IMPORTER_DONGHUA4K_AUTHORIZED',false)],
         'animexin'=>['url'=>env('IMPORTER_ANIMEXIN_FEED'),'authorized'=>env('IMPORTER_ANIMEXIN_AUTHORIZED',false)],
-        'animecube'=>['url'=>env('IMPORTER_ANIMECUBE_FEED'),'authorized'=>env('IMPORTER_ANIMECUBE_AUTHORIZED',false)],
-        'anime4i'=>['url'=>env('IMPORTER_ANIME4I_FEED'),'authorized'=>env('IMPORTER_ANIME4I_AUTHORIZED',false)],
-        'lucifer'=>['url'=>env('IMPORTER_LUCIFER_FEED'),'authorized'=>env('IMPORTER_LUCIFER_AUTHORIZED',false)],
         'licensed'=>['url'=>env('IMPORTER_LICENSED_FEED'),'authorized'=>env('IMPORTER_LICENSED_AUTHORIZED',false)],
     ],
 ];

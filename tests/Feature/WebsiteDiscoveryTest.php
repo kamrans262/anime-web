@@ -38,27 +38,37 @@ class WebsiteDiscoveryTest extends TestCase
 HTML;
     }
 
-    public function test_anime4i_is_default_and_accepts_only_exact_series_urls(): void
+    public function test_donghuaworld_is_default_and_accepts_only_exact_series_urls(): void
     {
-        config(['importer.websites.anime4i.authorized'=>true]);
+        config(['importer.websites.donghuaworld.authorized'=>true]);
         $this->actingAs(\App\Models\User::factory()->create(['role'=>'admin']));
-        $this->get(route('admin.importer.index'))->assertOk()->assertSee('Anime4i quick import')->assertSee('Anime4i series URL');
+        $this->get(route('admin.importer.index'))->assertOk()->assertSee('Quick episode discovery')->assertSee('Series URL');
         $this->post(route('admin.importer.website.series'),['slug'=>'https://other.example/anime/example-series'])->assertSessionHasErrors('slug');
-        $this->post(route('admin.importer.website.series'),['slug'=>'https://anime4i.com/anime/example-series?redirect=1'])->assertSessionHasErrors('slug');
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://donghuaworld.com/anime/example-series/?redirect=1'])->assertSessionHasErrors('slug');
         $transport=$this->mock(\App\Services\Importer\FeedTransport::class);
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
-        $this->post(route('admin.importer.website.series'),['slug'=>'https://anime4i.com/anime/example-series/'])->assertOk()->assertSee('2 conservative number candidates');
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://donghuaworld.com/anime/example-series/'])->assertOk()->assertSee('2 conservative number candidates');
+    }
+
+    public function test_four_active_sources_and_nested_chinese_episode_paths(): void
+    {
+        $this->assertSame(['donghuaworld','chineseanimetv','donghua4k','animexin'],array_keys(config('importer.websites')));
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $this->assertFalse(app(\App\Services\Importer\WebsiteDiscovery::class)->enabled('anime4i'));
+        $parser=new WebsiteCatalogParser();
+        $html='<h1>Example Series</h1><a href="/watch/example-series-episode-2">EP 2 Example Series Episode 2 SUB</a><a href="/watch/example-series-episode-2.5">EP 2.5 Episode 2.5</a><a href="/watch/example-series-episode-3-preview">Episode 3 Preview</a>';
+        $this->assertSame([['number'=>2,'path'=>'/watch/example-series-episode-2']],$parser->episodes($html,'chineseanimetv.com','example-series')['episodes']);
     }
 
     public function test_parser_only_returns_unambiguous_factual_candidates(): void
     {
         $parser=new WebsiteCatalogParser();
-        $rows=$parser->episodes($this->series(),'anime4i.com','example-series');
+        $rows=$parser->episodes($this->series(),'donghuaworld.com','example-series');
         $this->assertSame('Example Series',$rows['title']);
         $this->assertSame([1,2],array_column($rows['episodes'],'number'));
         $this->assertSame(1,$rows['conflicts']);
-        $catalog=$parser->titles('<html><body><a href="/anime/example-series"><span>Ep 2</span><h2>Example Series</h2><span>Episode 2</span></a><a href="https://other.example/anime/fake">Fake</a><a href="/anime/list-mode/">List mode</a></body></html>','anime4i.com');
+        $catalog=$parser->titles('<html><body><a href="/anime/example-series"><span>Ep 2</span><h2>Example Series</h2><span>Episode 2</span></a><a href="https://other.example/anime/fake">Fake</a><a href="/anime/list-mode/">List mode</a></body></html>','donghuaworld.com');
         $this->assertSame([['slug'=>'example-series','title'=>'Example Series','latest_candidate'=>2]],$catalog);
     }
 
@@ -78,22 +88,22 @@ HTML;
         $this->actingAs($this->admin());
         $this->mock(FeedTransport::class)->shouldNotReceive('document');
         $this->get(route('admin.importer.website'))->assertOk()->assertSee('Website browsing is disabled');
-        $this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertForbidden();
+        $this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertForbidden();
         $this->assertDatabaseCount('import_catalogs',0);
     }
 
     public function test_permitted_browse_stage_and_monitor_do_not_import_unverified_media(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.anime4i.authorized'=>true]);
+        config(['importer.websites.donghuaworld.authorized'=>true]);
         $transport=$this->mock(FeedTransport::class);
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=1&order=update','text/html')
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/?page=1&order=update&post_type=anime','text/html')
             ->andReturn('<html><a href="/anime/example-series"><h2>Example Series</h2></a></html>');
-        $this->post(route('admin.importer.website.browse'),['provider'=>'anime4i','page'=>1])->assertOk()->assertSee('Example Series');
-        Cache::forget('donghua-web-discovery-anime4i');
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
-        $response=$this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertOk()->assertSee('2 conservative number candidates');
+        $this->post(route('admin.importer.website.browse'),['provider'=>'donghuaworld','page'=>1])->assertOk()->assertSee('Example Series');
+        Cache::forget('donghua-web-discovery-donghuaworld');
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
+        $response=$this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertOk()->assertSee('2 conservative number candidates');
         $token=$response->viewData('token');
         $this->post(route('admin.importer.website.stage'),['token'=>$token,'season'=>1,'type'=>'series','status'=>'ongoing','episodes'=>[1]])->assertSessionHasErrors('confirmed');
         $this->post(route('admin.importer.website.stage'),['token'=>$token,'season'=>1,'type'=>'series','status'=>'ongoing','confirmed'=>'1','episodes'=>[1]])->assertRedirect()->assertSessionHasNoErrors();
@@ -104,8 +114,8 @@ HTML;
         $this->post(route('admin.importer.queue',$catalog),['target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
         $this->artisan('donghua:import-process')->assertSuccessful();
         $this->assertDatabaseCount('episodes',1);
-        Cache::forget('donghua-web-discovery-anime4i');
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
+        Cache::forget('donghua-web-discovery-donghuaworld');
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
         $this->artisan('donghua:import-web-monitor')->assertSuccessful();
         $this->assertDatabaseHas('import_alerts',['catalog_id'=>$catalog->id,'source_episode'=>2,'kind'=>'website_candidate']);
         $this->assertDatabaseCount('episodes',1);
@@ -116,11 +126,11 @@ HTML;
     public function test_robots_denied_never_fetches_catalog_and_reserved_keys_are_rejected(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.anime4i.authorized'=>true]);
-        $this->mock(FeedTransport::class)->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /");
-        $this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertSessionHasErrors('website');
+        config(['importer.websites.donghuaworld.authorized'=>true]);
+        $this->mock(FeedTransport::class)->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /");
+        $this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertSessionHasErrors('website');
         $snapshot=['animes'=>[['key'=>'web:example-series','title'=>'Example Series','type'=>'series','status'=>'ongoing','seasons'=>[['number'=>1,'episodes'=>[]]]]]];
-        $this->post(route('admin.importer.stage'),['provider'=>'anime4i','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasErrors('snapshot');
+        $this->post(route('admin.importer.stage'),['provider'=>'donghuaworld','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasErrors('snapshot');
         $this->assertDatabaseCount('import_catalogs',0);
     }
 
@@ -151,33 +161,33 @@ HTML;
     public function test_catalog_discovery_job_deduplicates_and_stops_repeated_pages(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.anime4i.authorized'=>true]);
+        config(['importer.websites.donghuaworld.authorized'=>true]);
         $transport=$this->mock(FeedTransport::class);
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
         $html='<html><a href="/anime/example-series"><h2>Example Series</h2></a></html>';
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=1&order=update','text/html')->andReturn($html);
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime?page=2&order=update','text/html')->andReturn($html);
-        $this->post(route('admin.importer.website.catalog.start'),['provider'=>'anime4i','pages'=>5])->assertRedirect();
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/?page=1&order=update&post_type=anime','text/html')->andReturn($html);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/?page=2&order=update&post_type=anime','text/html')->andReturn($html);
+        $this->post(route('admin.importer.website.catalog.start'),['provider'=>'donghuaworld','pages'=>5])->assertRedirect();
         $this->artisan('donghua:import-web-catalog')->assertSuccessful();
         $this->assertDatabaseCount('import_website_candidates',1);
-        $this->assertDatabaseHas('import_website_crawls',['provider'=>'anime4i','status'=>'pending','pages_scanned'=>1]);
-        Cache::forget('donghua-web-discovery-anime4i');
+        $this->assertDatabaseHas('import_website_crawls',['provider'=>'donghuaworld','status'=>'pending','pages_scanned'=>1]);
+        Cache::forget('donghua-web-discovery-donghuaworld');
         $this->artisan('donghua:import-web-catalog')->assertSuccessful();
-        $this->assertDatabaseHas('import_website_crawls',['provider'=>'anime4i','status'=>'repeated','pages_scanned'=>1]);
+        $this->assertDatabaseHas('import_website_crawls',['provider'=>'donghuaworld','status'=>'repeated','pages_scanned'=>1]);
         $this->assertDatabaseCount('import_website_candidates',1);
         $this->assertDatabaseCount('animes',0);
         $this->assertDatabaseCount('import_catalogs',0);
-        $this->get(route('admin.importer.website.catalog',['provider'=>'anime4i']))->assertOk()->assertSee('Example Series');
+        $this->get(route('admin.importer.website.catalog',['provider'=>'donghuaworld']))->assertOk()->assertSee('Example Series');
     }
 
     public function test_permissioned_media_discovery_stages_only_explicit_supported_embeds(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.anime4i.authorized'=>true]);
+        config(['importer.websites.donghuaworld.authorized'=>true]);
         $transport=$this->mock(FeedTransport::class);
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
-        $response=$this->post(route('admin.importer.website.series'),['provider'=>'anime4i','slug'=>'example-series'])->assertOk();
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
+        $response=$this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertOk();
         $this->post(route('admin.importer.website.stage'),[
             'token'=>$response->viewData('token'),'season'=>1,'type'=>'series','status'=>'ongoing','confirmed'=>'1','episodes'=>[1],
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -185,11 +195,11 @@ HTML;
         $this->assertSame('/example-series-episode-1-english-subtitles',$catalog->payload['seasons'][0]['episodes'][0]['external_path']);
         $this->post(route('admin.importer.website.media.start',$catalog),['confirmed'=>'1'])->assertSessionHasErrors('media');
         $this->assertDatabaseCount('import_website_media_scans',0);
-        config(['importer.websites.anime4i.media_authorized'=>true]);
+        config(['importer.websites.donghuaworld.media_authorized'=>true]);
         $html='<html><h1>Example Series Episode 1</h1><main><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><div id="video-sources"><a href="https://www.dailymotion.com/video/xfixture">Official backup</a><a href="https://video.example/player">Unsupported</a></div><iframe src="https://www.youtube-nocookie.com/embed/abcdefghijk"></iframe><div hidden><iframe src="https://rumble.com/embed/vhidden/"></iframe></div><script>const hidden="https://rumble.com/embed/vscript/";</script><a href="https://rumble.com/embed/vunrelated/">Unrelated link</a></main></html>';
-        $transport->shouldReceive('document')->once()->with('https://anime4i.com/example-series-episode-1-english-subtitles','text/html')->andReturn($html);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/example-series-episode-1-english-subtitles','text/html')->andReturn($html);
         $this->post(route('admin.importer.website.media.start',$catalog),['confirmed'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
-        Cache::forget('donghua-web-discovery-anime4i');
+        Cache::forget('donghua-web-discovery-donghuaworld');
         $this->artisan('donghua:import-web-media')->assertSuccessful();
         $this->assertDatabaseHas('import_website_media_scans',['catalog_id'=>$catalog->id,'status'=>'completed','processed'=>1,'found'=>1,'added'=>2]);
         $this->assertDatabaseCount('episode_sources',0);
@@ -198,11 +208,11 @@ HTML;
         $this->assertSame(['https://www.youtube-nocookie.com/embed/abcdefghijk','https://www.dailymotion.com/embed/video/xfixture'],array_column($sources,'url'));
         $this->assertSame(['other','other'],array_column($sources,'language'));
         $this->get(route('admin.importer.website.media',$catalog))->assertOk()->assertSee('New candidate links');
-        config(['importer.websites.anime4i.media_authorized'=>false]);
+        config(['importer.websites.donghuaworld.media_authorized'=>false]);
         $data=['target'=>'new','digest'=>DraftImporter::digest($catalog),'numbering_confirmed'=>'1','all'=>'1','authorize_sources'=>'1'];
         $this->post(route('admin.importer.queue',$catalog),$data)->assertSessionHasErrors('authorize_sources');
         $this->assertDatabaseCount('animes',0);
-        config(['importer.websites.anime4i.media_authorized'=>true]);
+        config(['importer.websites.donghuaworld.media_authorized'=>true]);
         $this->post(route('admin.importer.queue',$catalog),$data)->assertRedirect()->assertSessionHasNoErrors();
         $this->artisan('donghua:import-process')->assertSuccessful();
         $this->assertDatabaseCount('episodes',1);
@@ -219,25 +229,25 @@ HTML;
     public function test_cooldown_queues_inspection_preserves_catalog_and_reuses_cached_results(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.donghuastream.authorized'=>true]);
+        config(['importer.websites.animexin.authorized'=>true]);
         $transport=$this->mock(FeedTransport::class);
-        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
-        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/anime/?page=1&order=update','text/html')
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/anime/?page=1&order=update','text/html')
             ->andReturn('<html><a href="/anime/example-series/"><h2>Example Series</h2></a></html>');
-        $this->post(route('admin.importer.website.browse'),['provider'=>'donghuastream','page'=>1])->assertOk()->assertSee('Example Series');
-        $this->post(route('admin.importer.website.browse'),['provider'=>'donghuastream','page'=>1])->assertOk()->assertSee('Example Series');
-        $request=['provider'=>'donghuastream','slug'=>'example-series'];
+        $this->post(route('admin.importer.website.browse'),['provider'=>'animexin','page'=>1])->assertOk()->assertSee('Example Series');
+        $this->post(route('admin.importer.website.browse'),['provider'=>'animexin','page'=>1])->assertOk()->assertSee('Example Series');
+        $request=['provider'=>'animexin','slug'=>'example-series'];
         $redirect=$this->post(route('admin.importer.website.series'),$request)->assertRedirect();
         $this->post(route('admin.importer.website.series'),$request)->assertRedirect($redirect->headers->get('Location'));
         $this->assertDatabaseCount('import_website_requests',1);
-        $this->assertDatabaseHas('import_website_requests',['provider'=>'donghuastream','status'=>'pending','target'=>'example-series']);
+        $this->assertDatabaseHas('import_website_requests',['provider'=>'animexin','status'=>'pending','target'=>'example-series']);
         $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request queued')->assertSee('Example Series');
         $job=\Illuminate\Support\Facades\DB::table('import_website_requests')->first();
-        $status=route('admin.importer.website.request-status',['provider'=>'donghuastream','request'=>$job->request_key]);
+        $status=route('admin.importer.website.request-status',['provider'=>'animexin','request'=>$job->request_key]);
         $this->getJson($status)->assertOk()->assertJsonPath('status','pending');
         $this->artisan('donghua:import-web-request')->assertSuccessful();
         $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'pending']);
-        $transport->shouldReceive('document')->once()->with('https://donghuastream.org/anime/example-series/','text/html')->andReturn($this->series());
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/example-series/','text/html')->andReturn($this->series());
         $this->travel(61)->seconds();
         $this->artisan('donghua:import-web-request')->assertSuccessful();
         $this->getJson($status)->assertOk()->assertJsonPath('status','completed');
@@ -249,18 +259,18 @@ HTML;
     public function test_queued_discovery_is_private_cancelable_and_respects_permission_revocation(): void
     {
         $admin=$this->admin();$this->actingAs($admin);
-        config(['importer.websites.donghuastream.authorized'=>true]);
+        config(['importer.websites.animexin.authorized'=>true]);
         $this->mock(FeedTransport::class)->shouldNotReceive('document');
-        Cache::put('donghua-web-discovery-donghuastream',now()->timestamp+60,60);
-        $request=['provider'=>'donghuastream','slug'=>'example-series'];
+        Cache::put('donghua-web-discovery-animexin',now()->timestamp+60,60);
+        $request=['provider'=>'animexin','slug'=>'example-series'];
         $this->post(route('admin.importer.website.series'),$request)->assertRedirect();
         $job=\Illuminate\Support\Facades\DB::table('import_website_requests')->first();
-        $params=['provider'=>'donghuastream','request'=>$job->request_key];
+        $params=['provider'=>'animexin','request'=>$job->request_key];
         $this->actingAs($this->admin())->getJson(route('admin.importer.website.request-status',$params))->assertNotFound();
         $this->actingAs($admin)->post(route('admin.importer.website.request-cancel'),$params)->assertRedirect();
         $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'cancelled']);
         $this->post(route('admin.importer.website.series'),$request)->assertRedirect();
-        config(['importer.websites.donghuastream.authorized'=>false]);
+        config(['importer.websites.animexin.authorized'=>false]);
         $this->artisan('donghua:import-web-request')->assertSuccessful();
         $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'failed']);
         $this->assertDatabaseCount('import_catalogs',0);

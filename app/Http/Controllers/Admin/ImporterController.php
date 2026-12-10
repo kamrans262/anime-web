@@ -13,7 +13,7 @@ class ImporterController extends Controller
     public function index(Request $request,FeedScanner $scanner,DraftImporter $importer)
     {
         $providers=CatalogSnapshot::PROVIDERS;
-        $provider=$request->query('provider','anime4i');
+        $provider=$request->query('provider','donghuaworld');
         abort_unless(is_string($provider)&&($provider==='all'||isset($providers[$provider])),404);
         $q=$request->query('q','');
         $q=is_string($q)?mb_substr(trim($q),0,100):'';

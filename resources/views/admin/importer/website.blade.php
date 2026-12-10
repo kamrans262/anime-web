@@ -12,13 +12,13 @@
 @endif
 <div class="card" style="margin-bottom:18px">
 <div class="toolbar"><h2>Website</h2><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$provider]) }}">Catalog discovery jobs</a></div>
-<details @if($provider!=='anime4i') open @endif><summary>Other websites</summary><div class="form-actions">
+<div class="form-actions">
 @foreach($providers as $id=>$name)
 <a class="btn {{ $provider===$id?'':'secondary' }}" href="{{ route('admin.importer.website',['provider'=>$id]) }}">{{ $name }}</a>
 @endforeach
-</div></details>
+</div>
 @if(!$enabled)
-<p class="muted" style="margin-top:16px">Website browsing is disabled. Enable this provider after confirming permission. For Anime4i, set IMPORTER_ANIME4I_WEB_AUTHORIZED=true on the server.</p>
+<p class="muted" style="margin-top:16px">Website browsing is disabled. After confirming permission, set IMPORTER_{{ strtoupper($provider) }}_WEB_AUTHORIZED=true on the server.</p>
 @else
 <p class="help">New requests respect the one-document-per-minute limit. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
 <p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
@@ -56,7 +56,7 @@
 <form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
-<div class="field"><label for="slug">{{ $provider==='anime4i'?'Anime4i series URL or identifier':'Series identifier' }}</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="{{ $provider==='anime4i'?'https://anime4i.com/anime/renegade-immortal-xian-ni':'example-title' }}" required maxlength="220"></div>
+<div class="field"><label for="slug">Series URL or identifier</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="{{ 'https://'.config('importer.websites.'.$provider.'.host').config('importer.websites.'.$provider.'.series_prefix').'example-title' }}" required maxlength="220"></div>
 <button class="btn">Find episodes</button>
 </form>
 @endif

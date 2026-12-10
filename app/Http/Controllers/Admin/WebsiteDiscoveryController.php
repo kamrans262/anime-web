@@ -40,7 +40,7 @@ class WebsiteDiscoveryController extends Controller
 
     public function index(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
     {
-        $provider=$r->query('provider','anime4i');
+        $provider=$r->query('provider','donghuaworld');
         abort_unless(is_string($provider)&&isset($this->providers()[$provider]),404);
         $slug=is_string($r->query('slug'))?mb_substr($r->query('slug'),0,151):'';
         $job=$interactive->current($r->user()->id,$provider);
@@ -79,13 +79,20 @@ class WebsiteDiscoveryController extends Controller
 
     public function series(Request $r,WebsiteDiscovery $web,WebsiteMonitor $monitor,InteractiveDiscovery $interactive)
     {
-        // Accept an exact Anime4i public series URL or the existing slug format.
-        // Never fetch a submitted URL directly; the transport constructs the fixed host/path.
-        if(!$r->has('provider')) $r->merge(['provider'=>'anime4i']);
-        if($r->input('provider')==='anime4i' && is_string($r->input('slug'))) {
-            $value=trim($r->input('slug'));
-            if(preg_match('~^https://anime4i\.com/anime/([a-z0-9][a-z0-9-]{0,150})/?$~D',$value,$m)) $value=$m[1];
-            $r->merge(['slug'=>$value]);
+        // An exact HTTPS series URL selects its provider automatically.
+        // A supplied URL is never passed to the transport.
+        $value=$r->input('slug');
+        if(is_string($value)) {
+            $value=trim($value);
+            foreach(config('importer.websites',[]) as $id=>$site) {
+                $prefix=preg_quote($site['series_prefix'],'~');
+                $host=preg_quote($site['host'],'~');
+                if(preg_match('~^https://'.$host.$prefix.'([a-z0-9][a-z0-9-]{0,150})/?$~D',$value,$m)) {
+                    $r->merge(['provider'=>$id,'slug'=>$m[1]]);
+                    break;
+                }
+            }
+            if(!$r->has('provider')) $r->merge(['provider'=>'donghuaworld']);
         }
         $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['list-mode','page','search'])]]);
         $provider=$d['provider'];$slug=$d['slug'];
@@ -126,7 +133,7 @@ class WebsiteDiscoveryController extends Controller
         foreach($series['episodes'] as $ep) if($r->boolean('all')||in_array($ep['number'],array_map('intval',$d['episodes']??[]),true)) {
             // Administrator explicitly confirms full episode status. No player URL is taken from the website.
             $candidate=['number'=>$ep['number'],'kind'=>'full','sources'=>[]];
-            if(is_string($ep['path']??null) && strlen($ep['path'])<=255 && preg_match('~^/[a-z0-9][a-z0-9-]*/?$~D',$ep['path'])) $candidate['external_path']=$ep['path'];
+            if(is_string($ep['path']??null) && strlen($ep['path'])<=255 && preg_match('~^/(?:watch/)?[a-z0-9][a-z0-9-]*/?$~D',$ep['path'])) $candidate['external_path']=$ep['path'];
             $episodes[]=$candidate;
         }
         $externalKey='web:'.$saved['slug'];

@@ -34,7 +34,7 @@ final class WebsiteMonitor
 
     public function due(): ?ImportCatalog
     {
-        $providers=array_values(array_filter(['donghuastream','animexin','anime4i','lucifer','animecube'],fn($p)=>$this->web->enabled($p)));
+        $providers=array_values(array_filter(array_keys(config('importer.websites',[])),fn($p)=>$this->web->enabled($p)));
         if(!$providers) return null;
         return ImportCatalog::whereIn('provider',$providers)->where('external_key','like','web:%')
             ->whereNotNull('anime_id')->where(fn($q)=>$q->whereNull('web_checked_at')->orWhere('web_checked_at','<=',now()->subHours(6)))

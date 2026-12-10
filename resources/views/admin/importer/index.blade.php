@@ -14,24 +14,23 @@
 </ul></div>
 @endif
 <section class="card" style="margin-bottom:18px">
-<div class="toolbar"><div><h2>Anime4i quick import</h2><p class="muted">Open a series, review its episode list, then import missing episodes as drafts.</p></div><span class="pill {{ config('importer.websites.anime4i.authorized')?'live':'' }}">{{ config('importer.websites.anime4i.authorized')?'Enabled':'Permission configuration required' }}</span></div>
-@if(config('importer.websites.anime4i.authorized'))
+<div class="toolbar"><div><h2>Quick episode discovery</h2><p class="muted">Paste a series URL from one of the four sources. Review the episode list and import missing records as drafts.</p></div></div>
 <form method="post" action="{{ route('admin.importer.website.series') }}">
 @csrf
-<input type="hidden" name="provider" value="anime4i">
-<div class="field"><label for="anime4i-url">Anime4i series URL</label><input id="anime4i-url" name="slug" required maxlength="220" placeholder="https://anime4i.com/anime/renegade-immortal-xian-ni"></div>
+<div class="field"><label for="series-url">Series URL</label><input id="series-url" name="slug" type="url" required maxlength="220" placeholder="https://example.com/anime/series"></div>
 <button class="btn">Find episodes</button></form>
-<div class="form-actions"><form method="post" action="{{ route('admin.importer.website.browse') }}">
-@csrf
-<input type="hidden" name="provider" value="anime4i"><input type="hidden" name="page" value="1"><button class="btn secondary">Browse Anime4i</button></form><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>'anime4i']) }}">Search discovered titles</a></div>
-@else
-<p class="help">Enable permitted metadata discovery on the server with IMPORTER_ANIME4I_WEB_AUTHORIZED=true. This does not authorize video reuse.</p>
-@endif
-<p class="help">No automatic publishing. Existing records and SEO URLs remain unchanged.</p>
+<div class="grid" style="margin-top:16px">
+@foreach(config('importer.websites',[]) as $id=>$site)
+<div class="source-box"><strong>{{ $providers[$id] }}</strong><p class="muted">{{ $site['host'] }}</p>
+<span class="pill {{ $site['authorized']?'live':'' }}">{{ $site['authorized']?'Enabled':'Permission required' }}</span>
+<div class="form-actions" style="margin-top:10px"><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$id]) }}">Browse</a><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$id]) }}">Saved titles</a></div></div>
+@endforeach
+</div>
+<p class="help">No automatic publishing. Existing records and SEO URLs remain unchanged. Website permission must be configured on the server; video reuse requires separate rights.</p>
 </section>
-<details class="card" style="margin-bottom:18px" @if($provider!=='anime4i') open @endif>
-<summary>Advanced sources and feed settings</summary>
-<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>in_array($provider,['licensed','all'],true)?'anime4i':$provider]) }}">Browse permitted website</a></div>
+<details class="card" style="margin-bottom:18px" @if($provider!=='donghuaworld') open @endif>
+<summary>Advanced licensed feed and snapshot settings</summary>
+<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>in_array($provider,['licensed','all'],true)?'donghuaworld':$provider]) }}">Browse permitted website</a></div>
 <div class="form-actions">
 <a class="btn {{ $provider==='all'?'':'secondary' }}" href="{{ route('admin.importer.index',['provider'=>'all']) }}">All sources</a>
 @foreach($providers as $key=>$name)

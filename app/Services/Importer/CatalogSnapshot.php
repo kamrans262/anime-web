@@ -9,8 +9,8 @@ use Illuminate\Validation\ValidationException;
 final class CatalogSnapshot
 {
     public const PROVIDERS = [
-        'donghuastream'=>'DonghuaStream','animexin'=>'AnimeXin','animecube'=>'AnimeCube',
-        'anime4i'=>'Anime4i','lucifer'=>'Lucifer Donghua','licensed'=>'Licensed distributor',
+        'donghuaworld'=>'DonghuaWorld','chineseanimetv'=>'ChineseAnimeTV',
+        'donghua4k'=>'Donghua4K','animexin'=>'AnimeXin','licensed'=>'Licensed distributor',
     ];
 
     private static function imageRule(): \Closure
@@ -65,7 +65,7 @@ final class CatalogSnapshot
             'animes.*.seasons.*.episodes'=>['present','array','list','max:2000'],
             'animes.*.seasons.*.episodes.*'=>['required','array:number,kind,sources,title,release_date,description,thumbnail_url,external_path'],
             'animes.*.seasons.*.episodes.*.number'=>['required','integer','between:1,100000'],
-            'animes.*.seasons.*.episodes.*.external_path'=>['nullable','string','max:255','regex:~^/[a-z0-9][a-z0-9-]*/?$~D'],
+            'animes.*.seasons.*.episodes.*.external_path'=>['nullable','string','max:255','regex:~^/(?:watch/)?[a-z0-9][a-z0-9-]*/?$~D'],
             'animes.*.seasons.*.episodes.*.title'=>['nullable','string','max:200'],
             'animes.*.seasons.*.episodes.*.description'=>['nullable','string','max:20000'],
             'animes.*.seasons.*.episodes.*.thumbnail_url'=>['nullable','string','max:2048',self::imageRule()],

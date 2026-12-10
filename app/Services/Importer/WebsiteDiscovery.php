@@ -11,12 +11,12 @@ final class WebsiteDiscovery
     public function enabled(string $provider): bool
     {
         return config('importer.websites.'.$provider.'.authorized')===true &&
-            in_array($provider,['donghuastream','animexin','anime4i','lucifer','animecube'],true);
+            in_array($provider,['donghuaworld','chineseanimetv','donghua4k','animexin'],true);
     }
 
     public static function mediaPermitted(string $provider): bool
     {
-        return in_array($provider,['donghuastream','animexin','anime4i','lucifer'],true) &&
+        return in_array($provider,['donghuaworld','chineseanimetv','donghua4k','animexin'],true) &&
             config('importer.websites.'.$provider.'.authorized')===true &&
             config('importer.websites.'.$provider.'.media_authorized')===true;
     }
@@ -27,9 +27,8 @@ final class WebsiteDiscovery
         if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||$number<1||$number>100000||strlen($path)>255)
             throw new RuntimeException('Invalid reviewed episode identity.');
         $prefixes=array_unique([$slug,preg_replace('/-20[0-9]{2}$/','',$slug)]);
-        if($provider==='donghuastream' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1);
         $prefixPattern=implode('|',array_map(fn($s)=>preg_quote($s,'~'),$prefixes));
-        if(!preg_match('~^/(?:'.$prefixPattern.')-episode-'.preg_quote((string)$number,'~').'(?:-[a-z0-9-]+)?/?$~D',$path)||
+        if(!preg_match('~^/'.($provider==='chineseanimetv'?'watch/':'').'(?:'.$prefixPattern.')-episode-'.preg_quote((string)$number,'~').'(?:-[a-z0-9-]+)?/?$~D',$path)||
             preg_match('/\b(?:preview|trailer|teaser|upcoming|pv|special|recap)\b/i',$path))
             throw new RuntimeException('Invalid reviewed episode path.');
         [$html]=$this->fetch($provider,$path);
@@ -53,7 +52,7 @@ final class WebsiteDiscovery
         $path=config('importer.websites.'.$provider.'.catalog');
         if(!is_string($path)) throw new RuntimeException('Catalog index is not verified for this provider.');
         if($page<1||$page>100 || ($page>1&&!config('importer.websites.'.$provider.'.pagination'))) throw new RuntimeException('Invalid catalog page.');
-        if($page>1 || config('importer.websites.'.$provider.'.pagination')) $path.='?'.http_build_query(['page'=>$page,'order'=>'update']);
+        if($page>1 || config('importer.websites.'.$provider.'.pagination')) $path.='?'.http_build_query(['page'=>$page]+config('importer.websites.'.$provider.'.query',['order'=>'update']));
         [$html,$host]=$this->fetch($provider,$path);
         return $this->parser->titles($html,$host);
     }
@@ -61,7 +60,7 @@ final class WebsiteDiscovery
     public function series(string $provider,string $slug): array
     {
         if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||in_array($slug,['list-mode','page','search'],true)) throw new RuntimeException('Invalid series identifier.');
-        $path=($provider==='animexin'?'/':'/anime/').$slug.(in_array($provider,['anime4i','animecube'],true)?'':'/');
+        $path=config('importer.websites.'.$provider.'.series_prefix','/anime/').$slug.config('importer.websites.'.$provider.'.series_suffix','/');
         [$html,$host]=$this->fetch($provider,$path);
         return $this->parser->episodes($html,$host,$slug);
     }
