@@ -38,6 +38,19 @@ class WebsiteDiscoveryTest extends TestCase
 HTML;
     }
 
+    public function test_anime4i_is_default_and_accepts_only_exact_series_urls(): void
+    {
+        config(['importer.websites.anime4i.authorized'=>true]);
+        $this->actingAs(\App\Models\User::factory()->create(['role'=>'admin']));
+        $this->get(route('admin.importer.index'))->assertOk()->assertSee('Anime4i quick import')->assertSee('Anime4i series URL');
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://other.example/anime/example-series'])->assertSessionHasErrors('slug');
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://anime4i.com/anime/example-series?redirect=1'])->assertSessionHasErrors('slug');
+        $transport=$this->mock(\App\Services\Importer\FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://anime4i.com/anime/example-series','text/html')->andReturn($this->series());
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://anime4i.com/anime/example-series/'])->assertOk()->assertSee('2 conservative number candidates');
+    }
+
     public function test_parser_only_returns_unambiguous_factual_candidates(): void
     {
         $parser=new WebsiteCatalogParser();

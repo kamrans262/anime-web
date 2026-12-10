@@ -34,7 +34,7 @@
 <p class="help">Matches are suggestions only; confirm identity and numbering.</p></div>
 @endif
 @endif
-<details open><summary>Season and episode numbering</summary>
+<details><summary>Advanced: season and episode numbering</summary>
 <p class="help">Destination episode = source episode + offset. For example, source episode 101 with offset -100 becomes episode 1. Saved mappings cannot be changed after import.</p>
 @foreach($catalog->payload['seasons'] as $season)
 @php($sourceNumber=$season['number'])
@@ -79,7 +79,7 @@
 @endforeach
 <label class="check"><input type="checkbox" name="metadata_authorized" value="1"> I have permission to use the supplied descriptions, images and metadata.</label>
 </details>
-<div class="form-grid" style="margin:16px 0">
+<details><summary>Advanced: import by range or release date</summary><div class="form-grid" style="margin:16px 0">
 <div class="field"><label for="selection_mode">Episode selection</label><select name="selection_mode" id="selection_mode"><option value="manual">All or individual episodes</option><option value="range">Episode range</option><option value="latest">Latest dated full episode</option></select></div>
 <div class="field"><label>Source season (for range/latest)</label><select name="range_season">
 @foreach($catalog->payload['seasons'] as $season)
@@ -89,7 +89,7 @@
 <div class="field"><label>From episode (range)</label><input name="range_from" type="number" min="1" max="100000"></div>
 <div class="field"><label>Through episode (range)</label><input name="range_to" type="number" min="1" max="100000"></div>
 </div>
-<p class="help">For range/latest, leave the all and individual checkboxes unchecked. Latest uses a supplied release date, not the highest episode number.</p>
+<p class="help">For range/latest, leave the all and individual checkboxes unchecked. Latest uses a supplied release date, not the highest episode number.</p></details>
 <label class="check"><input type="checkbox" name="all" value="1"> Import all full episodes (otherwise select individual rows)</label>
 @foreach($rows as $row)
 <div class="list-row">

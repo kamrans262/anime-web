@@ -13,8 +13,25 @@
 @endforeach
 </ul></div>
 @endif
-<div class="card" style="margin-bottom:18px">
-<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>in_array($provider,['licensed','all'],true)?'donghuastream':$provider]) }}">Browse permitted website</a></div>
+<section class="card" style="margin-bottom:18px">
+<div class="toolbar"><div><h2>Anime4i quick import</h2><p class="muted">Open a series, review its episode list, then import missing episodes as drafts.</p></div><span class="pill {{ config('importer.websites.anime4i.authorized')?'live':'' }}">{{ config('importer.websites.anime4i.authorized')?'Enabled':'Permission configuration required' }}</span></div>
+@if(config('importer.websites.anime4i.authorized'))
+<form method="post" action="{{ route('admin.importer.website.series') }}">
+@csrf
+<input type="hidden" name="provider" value="anime4i">
+<div class="field"><label for="anime4i-url">Anime4i series URL</label><input id="anime4i-url" name="slug" required maxlength="220" placeholder="https://anime4i.com/anime/renegade-immortal-xian-ni"></div>
+<button class="btn">Find episodes</button></form>
+<div class="form-actions"><form method="post" action="{{ route('admin.importer.website.browse') }}">
+@csrf
+<input type="hidden" name="provider" value="anime4i"><input type="hidden" name="page" value="1"><button class="btn secondary">Browse Anime4i</button></form><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>'anime4i']) }}">Search discovered titles</a></div>
+@else
+<p class="help">Enable permitted metadata discovery on the server with IMPORTER_ANIME4I_WEB_AUTHORIZED=true. This does not authorize video reuse.</p>
+@endif
+<p class="help">No automatic publishing. Existing records and SEO URLs remain unchanged.</p>
+</section>
+<details class="card" style="margin-bottom:18px" @if($provider!=='anime4i') open @endif>
+<summary>Advanced sources and feed settings</summary>
+<div class="toolbar"><h2>Catalog source</h2><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>in_array($provider,['licensed','all'],true)?'anime4i':$provider]) }}">Browse permitted website</a></div>
 <div class="form-actions">
 <a class="btn {{ $provider==='all'?'':'secondary' }}" href="{{ route('admin.importer.index',['provider'=>'all']) }}">All sources</a>
 @foreach($providers as $key=>$name)
@@ -50,7 +67,7 @@
 </form>
 </details>
 @endif
-</div>
+</details>
 <div class="card" style="margin-bottom:18px">
 <div class="toolbar"><h2>{{ $providers[$provider]??'All sources' }} catalog</h2>
 <form method="get" class="inline-search" action="{{ route('admin.importer.index') }}"><input type="hidden" name="provider" value="{{ $provider }}"><input name="q" value="{{ $q }}" placeholder="Search catalog" aria-label="Search catalog"><button class="btn secondary">Search</button></form></div>

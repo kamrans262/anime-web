@@ -46,7 +46,9 @@
 @php($catalog=$catalogs->get('web:'.$row->slug))
 <div class="list-row"><div class="list-copy"><strong>{{ $row->title }}</strong><small class="muted">{{ $row->slug }} · Last observed {{ $row->seen_at }} UTC</small>
 <p class="help">{{ $catalog?($catalog->anime?'Mapped to '.$catalog->anime->title:'Staged, not mapped'):'Unreviewed title; identity not matched' }} @if($row->listed_episode) · Listed episode {{ $row->listed_episode }} (unverified) @endif</p></div>
-<a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$provider,'slug'=>$row->slug]) }}">Inspect series</a>
+<form method="post" action="{{ route('admin.importer.website.series') }}">
+@csrf
+<input type="hidden" name="provider" value="{{ $provider }}"><input type="hidden" name="slug" value="{{ $row->slug }}"><button class="btn secondary">Find episodes</button></form>
 </div>
 @empty
 <div class="empty-state">No catalog candidates discovered.</div>

@@ -12,13 +12,13 @@
 @endif
 <div class="card" style="margin-bottom:18px">
 <div class="toolbar"><h2>Website</h2><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$provider]) }}">Catalog discovery jobs</a></div>
-<div class="form-actions">
+<details @if($provider!=='anime4i') open @endif><summary>Other websites</summary><div class="form-actions">
 @foreach($providers as $id=>$name)
 <a class="btn {{ $provider===$id?'':'secondary' }}" href="{{ route('admin.importer.website',['provider'=>$id]) }}">{{ $name }}</a>
 @endforeach
-</div>
+</div></details>
 @if(!$enabled)
-<p class="muted" style="margin-top:16px">Website browsing is disabled. A server operator must establish permission and configure this provider. Live page compatibility has not been certified.</p>
+<p class="muted" style="margin-top:16px">Website browsing is disabled. Enable this provider after confirming permission. For Anime4i, set IMPORTER_ANIME4I_WEB_AUTHORIZED=true on the server.</p>
 @else
 <p class="help">New requests respect the one-document-per-minute limit. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
 <p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
@@ -56,8 +56,8 @@
 <form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
-<div class="field"><label for="slug">Series identifier from its public series page</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="example-title" required maxlength="151" pattern="[a-z0-9][a-z0-9-]*"></div>
-<button class="btn secondary">Inspect series</button>
+<div class="field"><label for="slug">{{ $provider==='anime4i'?'Anime4i series URL or identifier':'Series identifier' }}</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="{{ $provider==='anime4i'?'https://anime4i.com/anime/renegade-immortal-xian-ni':'example-title' }}" required maxlength="220"></div>
+<button class="btn">Find episodes</button>
 </form>
 @endif
 </div>
@@ -91,7 +91,7 @@
 <div class="field"><label>Type</label><select name="type"><option value="series">Series</option><option value="movie">Movie</option></select></div>
 <div class="field"><label>Status</label><select name="status"><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option></select></div>
 </div>
-<label class="check"><input type="checkbox" name="all" value="1"> Select all verified full episodes in the listing</label>
+<label class="check"><input type="checkbox" name="all" value="1"> Select all full episodes after checking the listing</label>
 @foreach($series['episodes'] as $episode)
 <div class="list-row"><label class="check"><input type="checkbox" name="episodes[]" value="{{ $episode['number'] }}"> Episode {{ $episode['number'] }}</label>
 @if(isset($comparison[$episode['number']]))
@@ -101,7 +101,7 @@
 @endforeach
 <p class="help">Selecting none creates a title-only snapshot. For large lists use select-all or smaller selections to avoid PHP input limits.</p>
 <label class="check"><input type="checkbox" name="confirmed" value="1" required> I have checked the selected numbers against the series and confirmed that these are full episodes and factual metadata may be reused.</label>
-<button class="btn">Stage reviewed catalog</button>
+<button class="btn">Review & import</button>
 </form>
 @endif
 </main>

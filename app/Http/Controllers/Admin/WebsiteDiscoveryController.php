@@ -40,11 +40,12 @@ class WebsiteDiscoveryController extends Controller
 
     public function index(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
     {
-        $provider=$r->query('provider','donghuastream');
+        $provider=$r->query('provider','anime4i');
         abort_unless(is_string($provider)&&isset($this->providers()[$provider]),404);
         $slug=is_string($r->query('slug'))?mb_substr($r->query('slug'),0,151):'';
         $job=$interactive->current($r->user()->id,$provider);
         $result=null;$notice=null;
+        if($web->enabled($provider) && $slug!=='' && preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)) $result=$interactive->cached($provider,'series',$slug);
         if($web->enabled($provider)&&$job&&$job->request_key===$r->query('request')&&$job->status==='completed') {
             $cached=$interactive->cached($provider,$job->kind,$job->target);
             if(!$cached) $notice='Cached result expired. Select the catalog page or title again.';
@@ -78,6 +79,14 @@ class WebsiteDiscoveryController extends Controller
 
     public function series(Request $r,WebsiteDiscovery $web,WebsiteMonitor $monitor,InteractiveDiscovery $interactive)
     {
+        // Accept an exact Anime4i public series URL or the existing slug format.
+        // Never fetch a submitted URL directly; the transport constructs the fixed host/path.
+        if(!$r->has('provider')) $r->merge(['provider'=>'anime4i']);
+        if($r->input('provider')==='anime4i' && is_string($r->input('slug'))) {
+            $value=trim($r->input('slug'));
+            if(preg_match('~^https://anime4i\.com/anime/([a-z0-9][a-z0-9-]{0,150})/?$~D',$value,$m)) $value=$m[1];
+            $r->merge(['slug'=>$value]);
+        }
         $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['list-mode','page','search'])]]);
         $provider=$d['provider'];$slug=$d['slug'];
         abort_unless($web->enabled($provider),403);
