@@ -17,10 +17,10 @@
 <div class="toolbar"><div><h2>Quick episode discovery</h2><p class="muted">Paste a series URL from one of the four sources. Review the episode list and import missing records as drafts.</p></div></div>
 <form method="post" action="{{ route('admin.importer.website.series') }}">
 @csrf
-<div class="field"><label for="series-url">Series URL</label><input id="series-url" name="slug" type="url" required maxlength="220" placeholder="https://example.com/anime/series"></div>
+<div class="field"><label for="series-url">Series URL</label><input id="series-url" name="slug" type="url" required maxlength="220" placeholder="Paste a full series URL"></div>
 <button class="btn">Find episodes</button></form>
 <div class="grid" style="margin-top:16px">
-@foreach(config('importer.websites',[]) as $id=>$site)
+@foreach(array_intersect_key(config('importer.websites',[]),$providers) as $id=>$site)
 <div class="source-box"><strong>{{ $providers[$id] }}</strong><p class="muted">{{ $site['host'] }}</p>
 <span class="pill {{ $site['authorized']?'live':'' }}">{{ $site['authorized']?'Enabled':'Permission required' }}</span>
 <div class="form-actions" style="margin-top:10px"><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$id]) }}">Browse</a><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$id]) }}">Saved titles</a></div></div>

@@ -15,7 +15,7 @@ final class WebsiteCatalogParser
         $doc=new DOMDocument();
         if(!@$doc->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING)) throw new RuntimeException('Invalid catalog document.');
         $xpath=new DOMXPath($doc);
-        foreach(iterator_to_array($xpath->query('//script|//style|//noscript|//template|//iframe|//nav|//footer|//form|//aside')) as $node) $node->parentNode?->removeChild($node);
+        foreach(iterator_to_array($xpath->query('//script|//style|//noscript|//template|//iframe|//nav|//footer|//form|//aside|//*[@hidden or @aria-hidden="true"]')) as $node) $node->parentNode?->removeChild($node);
         return $xpath;
     }
 
@@ -51,7 +51,7 @@ final class WebsiteCatalogParser
             $path=$link['path']??'';
             if(!preg_match('~^/anime/([a-z0-9][a-z0-9-]{0,150})/?$~D',$path,$m)) {
                 if($host!=='animexin.dev' || !preg_match('~^/([a-z0-9][a-z0-9-]{0,150})/?$~D',$path,$m) ||
-                    !$xpath->query('.//h2|.//h3|.//h4',$a)->length) continue;
+                    !$xpath->query('.//h2|.//h3|.//h4|ancestor::h2|ancestor::h3|ancestor::h4',$a)->length) continue;
             }
             if(in_array($m[1],['anime','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register'],true) ||
                 preg_match('/-episode-\d/i',$m[1])) continue;
@@ -79,11 +79,9 @@ final class WebsiteCatalogParser
         $head=$xpath->query('//h1')->item(0);
         $title=$this->text($head?->textContent??'');
         if(!$title||mb_strlen($title)>200) throw new RuntimeException('Series title unavailable.');
-        if($host==='animecube.live') return $this->cubeEpisodes($xpath,$title,$slug);
         $rows=[]; $conflicts=[];
         // Some season pages include a release year in their series slug, while episode links omit it.
         $prefixes=array_unique([$slug,preg_replace('/-20[0-9]{2}$/','',$slug)]);
-        if($host==='donghuastream.org' && preg_match('/[a-z]1$/',$slug)) $prefixes[]=substr($slug,0,-1); // legacy parser fixture only
         foreach($xpath->query('//a[@href]') as $a) {
             $link=$this->link($a,$host);
             if(!$link) continue;
@@ -96,6 +94,8 @@ final class WebsiteCatalogParser
             $prefixPattern=implode('|',array_map(fn($s)=>preg_quote($s,'~'),$prefixes));
             if(!preg_match('~^/'.($host==='chineseanimetv.com'?'watch/':'').'(?:'.$prefixPattern.')-episode-([1-9][0-9]{0,5})(?:-[a-z0-9-]+)?/?$~D',$path,$m)) continue;
             $n=(int)$m[1]; if($n>100000) continue;
+            // Numeric ranges are not individual episode pages; 4k/1080p quality suffixes remain valid.
+            if(preg_match('~-episode-[0-9]+-[0-9]+(?:-|/|$)~D',$path)) continue;
             preg_match_all('/\bepisode\s+([1-9][0-9]{0,5})(?![0-9.]|\s*[-–]\s*\d)/i',$label,$matches);
             $numbers=array_unique(array_map('intval',$matches[1]));
             if(count($numbers)!==1 || reset($numbers)!==$n) continue;
@@ -107,66 +107,5 @@ final class WebsiteCatalogParser
         foreach($conflicts as $n=>$unused) unset($rows[$n]);
         ksort($rows,SORT_NUMERIC);
         return ['title'=>$title,'episodes'=>array_values($rows),'conflicts'=>count($conflicts)];
-    }
-
-    /**
-     * AnimeCube public rendering uses season and episode buttons. Inspect only the
-     * visible episode section; do not read scripts, state hydration or player URLs.
-     * One rendered season is a candidate listing, never a complete catalog.
-     */
-    private function cubeEpisodes(DOMXPath $xpath,string $title,string $slug): array
-    {
-        $activeSeason=null;
-        foreach($xpath->query('//h2') as $heading) {
-            if(preg_match('/^Season\s+([1-9]\d{0,2})\s+Episode\s+([1-9]\d{0,5})$/i',$this->text($heading->textContent),$m)) {
-                $n=(int)$m[1];
-                if($activeSeason!==null && $activeSeason!==$n) throw new RuntimeException('Conflicting AnimeCube season headings.');
-                $activeSeason=$n;
-            }
-        }
-        $sections=[];
-        foreach($xpath->query('//h2|//h3|//h4') as $heading) {
-            if(mb_strtolower($this->text($heading->textContent))!=='all episodes') continue;
-            // Closest parent with numeric buttons. Do not fall back to document-wide controls.
-            $parent=$heading->parentNode;
-            for($depth=0;$parent instanceof DOMElement && $depth<4;$depth++,$parent=$parent->parentNode) {
-                if(in_array(strtolower($parent->tagName),['html','body','main'],true)) break;
-                $buttons=$xpath->query('.//button',$parent);
-                $nums=[]; $seasons=[]; $selected=[]; $preview=false;
-                foreach($buttons as $button) {
-                    if($button->hasAttribute('hidden')||$button->getAttribute('aria-hidden')==='true'||$button->hasAttribute('disabled')) continue;
-                    if($xpath->query('ancestor::*[@hidden or @aria-hidden="true"]',$button)->length) continue;
-                    $label=$this->label($xpath,$button);
-                    $on=$button->getAttribute('aria-selected')==='true'||$button->getAttribute('aria-pressed')==='true';
-                    if($on && preg_match('/^(?:pv|preview|trailer)$/i',$label)) $preview=true;
-                    if(preg_match('/^Season\s+([1-9]\d{0,2})$/i',$label,$m)) {
-                        $seasons[(int)$m[1]]=true;
-                        if($on) $selected[(int)$m[1]]=true;
-                    } elseif(preg_match('/^[1-9]\d{0,5}$/D',$label)&&(int)$label<=100000) {
-                        $nums[(int)$label]=true;
-                    }
-                }
-                if(!$nums) continue;
-                if($preview) throw new RuntimeException('Preview tab selected; no full episode candidates.');
-                if(count($selected)>1) throw new RuntimeException('Ambiguous AnimeCube season selection.');
-                $season=$activeSeason;
-                if($selected) {
-                    $s=array_key_first($selected);
-                    if($season!==null && $season!==$s) throw new RuntimeException('Conflicting AnimeCube season selection.');
-                    $season=$s;
-                }
-                if($season===null && count($seasons)===1) $season=array_key_first($seasons);
-                if($season===null || ($seasons && !isset($seasons[$season]))) throw new RuntimeException('AnimeCube rendered season cannot be identified.');
-                if(count($nums)>2000) throw new RuntimeException('Episode listing exceeds review limit.');
-                ksort($nums,SORT_NUMERIC);
-                $sections[]=['season'=>$season,'numbers'=>array_keys($nums)];
-                break;
-            }
-        }
-        if(!$sections) throw new RuntimeException('AnimeCube rendered episode buttons unavailable.');
-        $section=$sections[0];
-        foreach($sections as $other) if($other!==$section) throw new RuntimeException('Conflicting AnimeCube episode sections.');
-        return ['title'=>$title,'episodes'=>array_map(fn($n)=>['number'=>$n,'path'=>'Visible episode button; season '.$section['season']],$section['numbers']),
-            'conflicts'=>0,'source_season'=>$section['season']];
     }
 }

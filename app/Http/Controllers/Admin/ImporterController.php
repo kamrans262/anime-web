@@ -14,10 +14,12 @@ class ImporterController extends Controller
     {
         $providers=CatalogSnapshot::PROVIDERS;
         $provider=$request->query('provider','donghuaworld');
+        if(is_string($provider)&&in_array($provider,['anime4i','animecube','donghuastream','lucifer'],true))
+            return redirect()->route('admin.importer.index')->with('success','This source is retired. Previously imported episodes are retained.');
         abort_unless(is_string($provider)&&($provider==='all'||isset($providers[$provider])),404);
         $q=$request->query('q','');
         $q=is_string($q)?mb_substr(trim($q),0,100):'';
-        $catalogs=ImportCatalog::query()->when($provider!=='all',fn($b)=>$b->where('provider',$provider))->with('anime')
+        $catalogs=ImportCatalog::query()->whereIn('provider',array_keys($providers))->when($provider!=='all',fn($b)=>$b->where('provider',$provider))->with('anime')
             ->when($q!=='',fn($b)=>$b->where('title','like','%'.$q.'%'))
             ->orderBy('title')->paginate(10)->withQueryString();
         $comparisons=[];
@@ -64,6 +66,7 @@ class ImporterController extends Controller
 
     public function review(Request $r,ImportCatalog $catalog,DraftImporter $importer)
     {
+        if(!isset(CatalogSnapshot::PROVIDERS[$catalog->provider])) return redirect()->route('admin.importer.index')->with('success','This source is retired. Existing anime and episodes remain available in the library.');
         $animes=Anime::orderBy('title')->get(['id','title']);
         $target=$catalog->anime;
         if(!$target && $r->filled('anime_id')) {

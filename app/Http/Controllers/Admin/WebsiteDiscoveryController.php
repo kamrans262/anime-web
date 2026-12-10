@@ -44,7 +44,7 @@ class WebsiteDiscoveryController extends Controller
         abort_unless(is_string($provider)&&isset($this->providers()[$provider]),404);
         $slug=is_string($r->query('slug'))?mb_substr($r->query('slug'),0,151):'';
         $job=$interactive->current($r->user()->id,$provider);
-        $result=null;$notice=null;
+        $result=null;$notice=$r->session()->get('notice');
         if($web->enabled($provider) && $slug!=='' && preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)) $result=$interactive->cached($provider,'series',$slug);
         if($web->enabled($provider)&&$job&&$job->request_key===$r->query('request')&&$job->status==='completed') {
             $cached=$interactive->cached($provider,$job->kind,$job->target);
@@ -58,7 +58,9 @@ class WebsiteDiscoveryController extends Controller
     private function enqueue(Request $r,InteractiveDiscovery $interactive,string $provider,string $kind,string $target)
     {
         $job=$interactive->request($r->user()->id,$provider,$kind,$target);
-        return redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]);
+        $redirect=redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]);
+        if($job->kind!==$kind || $job->target!==$target) $redirect->with('notice','An earlier request is still queued. Finish or cancel it before selecting another title.');
+        return $redirect;
     }
 
     public function browse(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
@@ -69,7 +71,7 @@ class WebsiteDiscoveryController extends Controller
         if(!is_string(config('importer.websites.'.$provider.'.catalog'))||($page>1&&!config('importer.websites.'.$provider.'.pagination')))
             throw ValidationException::withMessages(['website'=>'Invalid catalog page.']);
         $job=$interactive->current($r->user()->id,$provider);
-        if($job&&$job->status==='pending') return $this->enqueue($r,$interactive,$provider,'browse',(string)$page);
+        if($job&&$job->status==='pending' && !$interactive->cached($provider,'browse',(string)$page)) return $this->enqueue($r,$interactive,$provider,'browse',(string)$page);
         try { $interactive->load($provider,'browse',(string)$page); }
         catch(WebsiteCooldown $e) { return $this->enqueue($r,$interactive,$provider,'browse',(string)$page); }
         catch(\RuntimeException $e) { return redirect()->route('admin.importer.website',['provider'=>$provider])->withErrors(['website'=>$e->getMessage()]); }
@@ -85,6 +87,7 @@ class WebsiteDiscoveryController extends Controller
         if(is_string($value)) {
             $value=trim($value);
             foreach(config('importer.websites',[]) as $id=>$site) {
+                if(!isset($this->providers()[$id],$site['host'],$site['series_prefix'])) continue;
                 $prefix=preg_quote($site['series_prefix'],'~');
                 $host=preg_quote($site['host'],'~');
                 if(preg_match('~^https://'.$host.$prefix.'([a-z0-9][a-z0-9-]{0,150})/?$~D',$value,$m)) {
@@ -94,11 +97,11 @@ class WebsiteDiscoveryController extends Controller
             }
             if(!$r->has('provider')) $r->merge(['provider'=>'donghuaworld']);
         }
-        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['list-mode','page','search'])]]);
+        $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['anime','anime-list','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register','about-us']), 'not_regex:/-episode-[0-9]/i']]);
         $provider=$d['provider'];$slug=$d['slug'];
         abort_unless($web->enabled($provider),403);
         $job=$interactive->current($r->user()->id,$provider);
-        if($job&&$job->status==='pending') return $this->enqueue($r,$interactive,$provider,'series',$slug);
+        if($job&&$job->status==='pending' && !$interactive->cached($provider,'series',$slug)) return $this->enqueue($r,$interactive,$provider,'series',$slug);
         try { $result=$interactive->load($provider,'series',$slug); }
         catch(WebsiteCooldown $e) { return $this->enqueue($r,$interactive,$provider,'series',$slug); }
         catch(\RuntimeException $e) { return redirect()->route('admin.importer.website',['provider'=>$provider,'slug'=>$slug])->withErrors(['website'=>$e->getMessage()]); }

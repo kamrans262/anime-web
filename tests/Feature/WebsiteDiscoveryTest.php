@@ -41,7 +41,7 @@ HTML;
     public function test_donghuaworld_is_default_and_accepts_only_exact_series_urls(): void
     {
         config(['importer.websites.donghuaworld.authorized'=>true]);
-        $this->actingAs(\App\Models\User::factory()->create(['role'=>'admin']));
+        $this->actingAs($this->admin());
         $this->get(route('admin.importer.index'))->assertOk()->assertSee('Quick episode discovery')->assertSee('Series URL');
         $this->post(route('admin.importer.website.series'),['slug'=>'https://other.example/anime/example-series'])->assertSessionHasErrors('slug');
         $this->post(route('admin.importer.website.series'),['slug'=>'https://donghuaworld.com/anime/example-series/?redirect=1'])->assertSessionHasErrors('slug');
@@ -58,6 +58,7 @@ HTML;
         $this->assertFalse(app(\App\Services\Importer\WebsiteDiscovery::class)->enabled('anime4i'));
         $parser=new WebsiteCatalogParser();
         $html='<h1>Example Series</h1><a href="/watch/example-series-episode-2">EP 2 Example Series Episode 2 SUB</a><a href="/watch/example-series-episode-2.5">EP 2.5 Episode 2.5</a><a href="/watch/example-series-episode-3-preview">Episode 3 Preview</a>';
+        $html.='<div hidden><a href="/watch/example-series-episode-8">Episode 8</a></div><a href="/watch/example-series-episode-4-5">Episode 4</a>';
         $this->assertSame([['number'=>2,'path'=>'/watch/example-series-episode-2']],$parser->episodes($html,'chineseanimetv.com','example-series')['episodes']);
     }
 
@@ -101,6 +102,7 @@ HTML;
         $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/?page=1&order=update&post_type=anime','text/html')
             ->andReturn('<html><a href="/anime/example-series"><h2>Example Series</h2></a></html>');
         $this->post(route('admin.importer.website.browse'),['provider'=>'donghuaworld','page'=>1])->assertOk()->assertSee('Example Series');
+        $this->assertDatabaseHas('import_website_candidates',['provider'=>'donghuaworld','slug'=>'example-series']);
         Cache::forget('donghua-web-discovery-donghuaworld');
         $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
         $response=$this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertOk()->assertSee('2 conservative number candidates');
@@ -134,28 +136,13 @@ HTML;
         $this->assertDatabaseCount('import_catalogs',0);
     }
 
-    public function test_root_series_path_and_numeric_suffix_candidates(): void
+    public function test_root_series_path_candidates(): void
     {
         $parser=new WebsiteCatalogParser();
         $titles=$parser->titles('<html><a href="/example-series/"><h2>Example Series</h2></a><a href="/example-series-episode-1/"><h2>Episode 1</h2></a><a href="/release-date/"><h2>Release date</h2></a></html>','animexin.dev');
         $this->assertSame(['example-series'],array_column($titles,'slug'));
-        $rows=$parser->episodes($this->series(),'donghuastream.org','example-series1');
+        $rows=$parser->episodes($this->series(),'animexin.dev','example-series');
         $this->assertSame([1,2],array_column($rows['episodes'],'number'));
-    }
-
-    public function test_animecube_visible_episode_buttons_are_season_scoped(): void
-    {
-        $html='<html><h1>Example Cube</h1><h2>Season 5 Episode 162</h2><section><h3>All Episodes</h3><button>Episodes</button><button>PV</button><button aria-selected="true">Season 5</button><button>162</button><button>163</button><button disabled>164</button><button hidden>165</button></section><button>999</button></html>';
-        $data=(new WebsiteCatalogParser())->episodes($html,'animecube.live','example-cube');
-        $this->assertSame(5,$data['source_season']);
-        $this->assertSame([162,163],array_column($data['episodes'],'number'));
-    }
-
-    public function test_animecube_conflicting_season_is_rejected(): void
-    {
-        $html='<html><h1>Example Cube</h1><h2>Season 5 Episode 1</h2><section><h3>All Episodes</h3><button aria-selected="true">Season 2</button><button>1</button></section></html>';
-        $this->expectException(\RuntimeException::class);
-        (new WebsiteCatalogParser())->episodes($html,'animecube.live','example-cube');
     }
 
     public function test_catalog_discovery_job_deduplicates_and_stops_repeated_pages(): void

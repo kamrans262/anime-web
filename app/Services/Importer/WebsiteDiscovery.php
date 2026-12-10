@@ -59,7 +59,7 @@ final class WebsiteDiscovery
 
     public function series(string $provider,string $slug): array
     {
-        if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||in_array($slug,['list-mode','page','search'],true)) throw new RuntimeException('Invalid series identifier.');
+        if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||(in_array($slug,['anime','anime-list','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register','about-us'],true)||preg_match('/-episode-[0-9]/i',$slug))) throw new RuntimeException('Invalid series identifier.');
         $path=config('importer.websites.'.$provider.'.series_prefix','/anime/').$slug.config('importer.websites.'.$provider.'.series_suffix','/');
         [$html,$host]=$this->fetch($provider,$path);
         return $this->parser->episodes($html,$host,$slug);

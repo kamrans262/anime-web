@@ -11,6 +11,7 @@ final class DraftImporter
 {
     public function stage(string $provider, array $titles, ?int $userId): void
     {
+        if(!isset(CatalogSnapshot::PROVIDERS[$provider])) throw ValidationException::withMessages(['provider'=>'This source is retired.']);
         DB::transaction(function() use($provider,$titles,$userId){
             foreach($titles as $title) {
                 $record=ImportCatalog::firstOrNew(['provider'=>$provider,'external_key'=>$title['key']]);
@@ -57,6 +58,7 @@ final class DraftImporter
     {
         return DB::transaction(function() use($catalog,$animeId,$create,$selection,$all,$sources,$userId,$digest,$input,$assets,$append,$metadataOnly) {
             $catalog=ImportCatalog::whereKey($catalog->id)->lockForUpdate()->firstOrFail();
+            if(!isset(CatalogSnapshot::PROVIDERS[$catalog->provider])) throw ValidationException::withMessages(['provider'=>'This source is retired.']);
             if(!hash_equals(self::digest($catalog),$digest)) throw ValidationException::withMessages(['episodes'=>'The snapshot changed. Reload the review before importing.']);
             if($create && ($catalog->anime_id || $animeId)) throw ValidationException::withMessages(['anime_id'=>'This catalog is mapped or an existing anime was selected.']);
             if(!$create && !$animeId) throw ValidationException::withMessages(['anime_id'=>'Choose an existing anime or explicitly create a new one.']);

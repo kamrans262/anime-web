@@ -36,6 +36,14 @@ final class InteractiveDiscovery
         $cached=$this->cached($provider,$kind,$target);
         if($cached!==null) return $cached;
         $data=$kind==='browse'?$this->web->browse($provider,(int)$target):$this->web->series($provider,$target);
+        // An interactive browse also populates the existing searchable catalog,
+        // eliminating the separate discovery-job step for the page just inspected.
+        if($kind==='browse') {
+            $rows=array_map(fn($title)=>['provider'=>$provider,'slug'=>$title['slug'],'title'=>$title['title'],
+                'listed_episode'=>$title['latest_candidate']??null,'seen_at'=>now()],$data);
+            foreach(array_chunk($rows,100) as $chunk)
+                DB::table('import_website_candidates')->upsert($chunk,['provider','slug'],['title','listed_episode','seen_at']);
+        }
         $result=['data'=>$data,'observed_at'=>now()->timestamp];
         Cache::put($this->key($provider,$kind,$target),$result,now()->addMinutes($kind==='browse'?15:5));
         return $result;

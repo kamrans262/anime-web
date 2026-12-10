@@ -47,7 +47,11 @@
 <form method="post" data-discovery-request action="{{ route('admin.importer.website.browse') }}">
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
-<div class="field"><label for="page">Catalog page</label><input id="page" type="number" name="page" min="1" max="{{ config('importer.websites.'.$provider.'.pagination')?100:1 }}" value="{{ $page }}" required></div>
+@if(config('importer.websites.'.$provider.'.pagination'))
+<div class="field"><label for="page">Catalog page</label><input id="page" type="number" name="page" min="1" max="100" value="{{ $page }}" required></div>
+@else
+<input type="hidden" name="page" value="1">
+@endif
 <button class="btn">Browse catalog</button>
 </form>
 @else
@@ -72,7 +76,7 @@
 @csrf
 <input type="hidden" name="provider" value="{{ $provider }}">
 <input type="hidden" name="slug" value="{{ $title['slug'] }}">
-<button class="btn secondary">Inspect series</button></form></div>
+<button class="btn secondary">Find episodes</button></form></div>
 @endforeach
 </div>
 @endif
