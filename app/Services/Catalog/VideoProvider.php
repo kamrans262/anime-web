@@ -3,6 +3,22 @@ namespace App\Services\Catalog;
 
 final class VideoProvider
 {
+    // Bound inputs and storage without the previous five-server bottleneck.
+    public const MAX_SOURCES = 30;
+
+    /** Identity of an official hosted video, independent of player URL format. */
+    public static function identity(string $url): ?string
+    {
+        $video=self::normalize($url);
+        if(!$video) return null;
+        $path=parse_url($video['embed_url'],PHP_URL_PATH);
+        if($video['provider']==='dailymotion' && str_starts_with($video['embed_url'],'https://geo.dailymotion.com/')) {
+            parse_str(parse_url($video['embed_url'],PHP_URL_QUERY)??'',$query);
+            return 'dailymotion:'.$query['video'];
+        }
+        return $video['provider'].':'.basename($path);
+    }
+
     // Only official HTTPS player URLs are emitted. No fetching or proxying remote URLs.
     public static function normalize(string $url): ?array
     {

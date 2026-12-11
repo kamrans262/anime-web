@@ -32,9 +32,9 @@ final class MediaCandidateParser
             $normalized=VideoProvider::normalize($raw);
             if(!$normalized) continue;
             $url=$normalized['embed_url'];
-            $found[$url]=['url'=>$url,'language'=>'other','quality'=>'auto'];
+            $found[VideoProvider::identity($url)]??=['url'=>$url,'language'=>'other','quality'=>'auto'];
             if(count($found)>=100) break;
         }
-        return ['sources'=>array_slice(array_values($found),0,5),'total'=>count($found)];
+        return ['sources'=>array_slice(array_values($found),0,VideoProvider::MAX_SOURCES),'total'=>count($found)];
     }
 }

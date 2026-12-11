@@ -116,17 +116,20 @@ class CatalogController extends Controller
         $d=$r->validate([
             'number'=>['required','integer','min:1','max:100000',$number],'title'=>['nullable','string','max:200'],
             'description'=>['nullable','string','max:20000'],'is_published'=>['nullable','boolean'],'published_at'=>['nullable','date_format:Y-m-d\TH:i'],
-            'sources'=>['nullable','array','max:5'],'sources.*.url'=>['nullable','string','max:2048'],
+            'sources'=>['nullable','array','max:'.VideoProvider::MAX_SOURCES],'sources.*.url'=>['nullable','string','max:2048'],
             'sources.*.language'=>['nullable',Rule::in(['en','id','zh','other'])],'sources.*.quality'=>['nullable',Rule::in(['auto','480p','720p','1080p','4k'])],
             'sources.*.rights'=>['nullable','boolean'],'sources.*.uploaded_on'=>['nullable','date_format:Y-m-d','before_or_equal:today'],...Media::rules('thumbnail_url'),...$this->seoRules()
         ]);
         if($episode && (int)$d['number']!==$episode->number) throw ValidationException::withMessages(['number'=>'Episode numbers are permanent after creation.']);
-        $sources=[];
+        $sources=[];$seen=[];
         foreach($d['sources']??[] as $i=>$source){
             if(empty($source['url'])) continue;
             $normalized=VideoProvider::normalize($source['url']);
             if(!$normalized) throw ValidationException::withMessages(["sources.$i.url"=>'Use a supported HTTPS Dailymotion, YouTube or Rumble embed URL.']);
             if(empty($source['rights'])) throw ValidationException::withMessages(["sources.$i.rights"=>'Confirm you are authorized to use this video.']);
+            $key=VideoProvider::identity($normalized['embed_url']);
+            if(isset($seen[$key])) throw ValidationException::withMessages(["sources.$i.url"=>'This video is already listed for this episode.']);
+            $seen[$key]=true;
             $sources[]=['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],'language'=>$source['language']??'en','quality'=>$source['quality']??'auto','rights_confirmed'=>true,'uploaded_on'=>$source['uploaded_on']??null,'position'=>count($sources)];
         }
         $d['is_published']=$r->boolean('is_published');
@@ -134,9 +137,20 @@ class CatalogController extends Controller
         $d['published_at']=!empty($d['published_at']) ? \Illuminate\Support\Carbon::createFromFormat('Y-m-d\TH:i',$d['published_at'],'UTC') : ($d['is_published'] ? ($episode?->published_at ?? now()) : null);
         $d['thumbnail_url']=Media::save($r,'thumbnail_url');
         DB::transaction(function() use($d,$season,$episode,$sources){
-            $record=$episode ?? $season->episodes()->make();
+            $record=$episode ? $season->episodes()->whereKey($episode->id)->lockForUpdate()->firstOrFail() : $season->episodes()->make();
             $record->fill(collect($d)->only($record->getFillable())->all())->save();
-            $record->sources()->delete(); $record->sources()->createMany($sources);
+            // Keep identifiers for unchanged videos so open player tabs and health
+            // checks do not break when metadata or server priority is edited.
+            $existing=$record->sources()->get()->keyBy(fn($source)=>VideoProvider::identity($source->source_url)??$source->source_url);
+            $keep=[];
+            foreach($sources as $source) {
+                $key=VideoProvider::identity($source['source_url']);
+                $row=$existing->get($key);
+                if($row) $row->update($source);
+                else $row=$record->sources()->create($source);
+                $keep[]=$row->id;
+            }
+            $record->sources()->whereNotIn('id',$keep)->delete();
         });
         return redirect()->route('admin.season.show',[$anime,$season])->with('success','Episode saved.');
     }

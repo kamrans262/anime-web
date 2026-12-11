@@ -6,6 +6,14 @@ use PHPUnit\Framework\TestCase;
 
 class VideoProviderTest extends TestCase
 {
+    public function test_identity_deduplicates_player_variations(): void
+    {
+        $this->assertSame('dailymotion:x123abc',VideoProvider::identity('https://geo.dailymotion.com/player/player123.html?video=x123abc'));
+        $this->assertSame(VideoProvider::identity('https://dai.ly/x123abc'),VideoProvider::identity('https://www.dailymotion.com/embed/video/x123abc'));
+        $this->assertNotSame(VideoProvider::identity('https://dai.ly/x123abc'),VideoProvider::identity('https://dai.ly/x123abd'));
+        $this->assertNull(VideoProvider::identity('https://example.com/watch/1'));
+    }
+
     public function test_normalizes_official_players(): void
     {
         $this->assertSame('https://www.dailymotion.com/embed/video/x123abc',VideoProvider::normalize('https://www.dailymotion.com/video/x123abc')['embed_url']);

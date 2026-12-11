@@ -71,7 +71,7 @@ final class CatalogSnapshot
             'animes.*.seasons.*.episodes.*.thumbnail_url'=>['nullable','string','max:2048',self::imageRule()],
             'animes.*.seasons.*.episodes.*.release_date'=>['nullable','date_format:Y-m-d'],
             'animes.*.seasons.*.episodes.*.kind'=>['required',Rule::in(['full','preview','upcoming','special','unknown'])],
-            'animes.*.seasons.*.episodes.*.sources'=>['sometimes','array','list','max:5'],
+            'animes.*.seasons.*.episodes.*.sources'=>['sometimes','array','list','max:'.VideoProvider::MAX_SOURCES],
             'animes.*.seasons.*.episodes.*.sources.*'=>['required','array:url,language,quality'],
             'animes.*.seasons.*.episodes.*.sources.*.url'=>['required','string','max:2048'],
             'animes.*.seasons.*.episodes.*.sources.*.language'=>['required',Rule::in(['en','id','zh','other'])],
@@ -98,7 +98,7 @@ final class CatalogSnapshot
                         $normalized=VideoProvider::normalize($source['url']);
                         if(!$normalized) throw ValidationException::withMessages(['snapshot'=>'Unsupported playback source; use an official supported embed.']);
                         $url=$normalized['embed_url'];
-                        $approved[$url]=['url'=>$url,'language'=>$source['language'],'quality'=>$source['quality']];
+                        $approved[VideoProvider::identity($url)]??=['url'=>$url,'language'=>$source['language'],'quality'=>$source['quality']];
                     }
                     $episode['sources']=array_values($approved);
                 }

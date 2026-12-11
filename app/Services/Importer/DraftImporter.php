@@ -162,6 +162,7 @@ final class DraftImporter
                 if(!$item) { $batch->update(['status'=>$batch->failed?'completed_with_errors':'completed']); return true; }
                 $batch->status='running';
                 $status='skipped';
+                $error=null;
                 try {
                     DB::transaction(function()use($batch,$item,&$status){
                         $season=$batch->anime->seasons()->whereKey($item->season_id)->lockForUpdate()->firstOrFail();
@@ -174,24 +175,27 @@ final class DraftImporter
                         $episode=$existing??$season->episodes()->create(['number'=>$item->number,'title'=>$data['title']??null,
                             'description'=>$data['description']??null,'thumbnail_url'=>$data['thumbnail_url']??null,'is_published'=>false]);
                         $old=$episode->sources()->get();
-                        $urls=$old->pluck('source_url')->all();
+                        $urls=$old->map(fn($source)=>VideoProvider::identity($source->source_url)??$source->source_url)->all();
                         $position=$old->isEmpty()?0:((int)$old->max('position')+1);
                         $added=0;
                         if($batch->sources_authorized) foreach($data['sources'] as $source) {
                             $normalized=VideoProvider::normalize($source['url']);
                             if(!$normalized) throw new \RuntimeException('Unsupported source');
-                            if(in_array($normalized['embed_url'],$urls,true) || count($urls)>=5) continue;
+                            $key=VideoProvider::identity($normalized['embed_url']);
+                            if(in_array($key,$urls,true)) continue;
+                            if(count($urls)>=VideoProvider::MAX_SOURCES) throw new \RuntimeException('Source limit reached; review selected sources.');
                             $episode->sources()->create(['provider'=>$normalized['provider'],'source_url'=>$normalized['embed_url'],
                                 'language'=>$source['language'],'quality'=>$source['quality'],'rights_confirmed'=>true,'position'=>$position++]);
-                            $urls[]=$normalized['embed_url']; $added++;
+                            $urls[]=$key; $added++;
                         }
                         $status=$existing?($added?'updated':'skipped'):'created';
                     });
                 } catch (\Throwable $e) {
                     // Roll back the inner transaction. Never expose source URLs or exception details.
                     $status='failed';
+                    $error=$e instanceof \RuntimeException && $e->getMessage()==='Source limit reached; review selected sources.'?$e->getMessage():'Import failed; review inputs and retry.';
                 }
-                $item->update(['status'=>$status,'error'=>$status==='failed'?'Import failed; review inputs and retry.':null]);
+                $item->update(['status'=>$status,'error'=>$error]);
                 $batch->processed++;
                 $batch->{$status}++;
                 if($batch->processed >= $batch->total) $batch->status=$batch->failed?'completed_with_errors':'completed';

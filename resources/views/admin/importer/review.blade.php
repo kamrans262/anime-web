@@ -113,7 +113,7 @@ S{{ $row['season'] }} E{{ $row['number'] }} → S{{ $row['destination_season'] }
 @endif
 </div></div>
 @endforeach
-<div class="field"><label class="check"><input type="checkbox" name="numbering_confirmed" value="1" required> I confirm the season and episode numbering matches the destination.</label><label class="check"><input type="checkbox" name="authorize_sources" value="1"> I have verified permission for every selected video source and want to attach them. Leave unchecked to import episode metadata only.</label><label class="check"><input type="checkbox" name="append_sources" value="1"> Append newly authorized sources to existing selected episodes (maximum five total; do not replace existing sources).</label></div>
+<div class="field"><label class="check"><input type="checkbox" name="numbering_confirmed" value="1" required> I confirm the season and episode numbering matches the destination.</label><label class="check"><input type="checkbox" name="authorize_sources" value="1"> I have verified permission for every selected video source and want to attach them. Leave unchecked to import episode metadata only.</label><label class="check"><input type="checkbox" name="append_sources" value="1"> Append newly authorized sources to existing selected episodes (maximum {{ \App\Services\Catalog\VideoProvider::MAX_SOURCES }} total; do not replace existing sources).</label></div>
 <button type="submit" class="btn">Queue draft import</button>
 </form></main>
 @endsection

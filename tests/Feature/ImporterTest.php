@@ -42,6 +42,26 @@ class ImporterTest extends TestCase
         return ImportBatch::latest('id')->firstOrFail();
     }
 
+    public function test_authorized_snapshot_keeps_more_than_five_unique_servers_and_appends_without_duplicates(): void
+    {
+        $this->actingAs($this->staff());
+        $snapshot=$this->snapshot();
+        $sources=[];
+        for($i=1;$i<=8;$i++) $sources[]=['url'=>'https://www.dailymotion.com/video/xtest'.$i,'language'=>'en','quality'=>'auto'];
+        $sources[]=['url'=>'https://geo.dailymotion.com/player/test.html?video=xtest1','language'=>'en','quality'=>'auto'];
+        $snapshot['animes'][0]['seasons'][0]['episodes'][0]['sources']=$sources;
+        $this->post(route('admin.importer.stage'),['provider'=>'licensed','authorized'=>'1','snapshot'=>json_encode($snapshot)])->assertSessionHasNoErrors();
+        $catalog=ImportCatalog::firstOrFail();
+        $this->assertCount(8,$catalog->payload['seasons'][0]['episodes'][0]['sources']);
+        $batch=$this->queue($catalog,'new',['authorize_sources'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseCount('episode_sources',8);
+        $repeat=$this->queue($catalog->fresh(),(string)$batch->anime_id,['append_sources'=>'1','authorize_sources'=>'1']);
+        $this->artisan('donghua:import-process')->assertSuccessful();
+        $this->assertDatabaseCount('episode_sources',8);
+        $this->assertSame(0,$repeat->fresh()->failed);
+    }
+
     public function test_admin_only_access_and_disabled_feed(): void
     {
         $this->get('/admin/importer')->assertRedirect(route('admin.login'));

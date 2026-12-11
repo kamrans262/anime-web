@@ -20,6 +20,28 @@ function stop(){clearInterval(timer);timer=null;progress?.cancel()}
 function start(){stop();if(slides.length<2||paused||hovered||focused||document.hidden)return;timer=setInterval(()=>show(current+1),5500);if(bar&&bar.animate&&!reduced.matches)progress=bar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:5500,fill:'forwards'})}
 function show(index){const next=(index+slides.length)%slides.length;if(next===current)return;clearTimeout(cleanup);slides.forEach((s,i)=>{if(i!==current){s.hidden=true;s.inert=false;s.classList.remove('is-leaving','is-entering')}});const outgoing=slides[current];outgoing.classList.remove('is-entering');if(reduced.matches)outgoing.hidden=true;else{outgoing.classList.add('is-leaving');outgoing.inert=true;cleanup=setTimeout(()=>{outgoing.hidden=true;outgoing.inert=false;outgoing.classList.remove('is-leaving')},680)}current=next;const incoming=slides[current];incoming.hidden=false;incoming.classList.add('is-entering');thumbs.forEach((b,i)=>b.setAttribute('aria-current',String(i===current)));if(count)count.textContent=String(current+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');start()}
 thumbs.forEach((b,i)=>b.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;if(i!==current){e.preventDefault();show(i)}}));$$('[data-feature-step]',root).forEach(b=>b.addEventListener('click',()=>show(current+Number(b.dataset.featureStep))));const syncToggle=()=>{if(toggle){toggle.textContent=paused?'▶':'Ⅱ';toggle.setAttribute('aria-label',paused?'Resume automatic slides':'Pause automatic slides')}};toggle?.addEventListener('click',()=>{paused=!paused;syncToggle();start()});root.addEventListener('mouseenter',()=>{hovered=true;stop()});root.addEventListener('mouseleave',()=>{hovered=false;start()});root.addEventListener('focusin',()=>{focused=true;stop()});root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget)){focused=false;start()}});root.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(current+(e.key==='ArrowLeft'?-1:1))}});document.addEventListener('visibilitychange',start);syncToggle();start();}
-const switcher=$('.source-switch');if(switcher){let pending=false;$$('[data-source]',switcher).forEach(b=>b.addEventListener('click',async()=>{if(pending)return;pending=true;const error=$('#source-error');error.textContent='';try{const r=await fetch('/api/v1/episodes/'+encodeURIComponent(switcher.dataset.episode)+'/sources',{headers:{Accept:'application/json'},cache:'no-store'});if(!r.ok)throw Error();const json=await r.json(), source=json.data.find(s=>String(s.id)===b.dataset.source);if(!source)throw Error();$('#video-player').src=source.embed_url;$$('[data-source]',switcher).forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))})}catch{error.textContent='Could not load this source. Try again.'}finally{pending=false}}))}
+const switcher=$('.source-switch');if(switcher){
+ const buttons=$('[data-source]',switcher),status=$('#source-error'),player=$('#video-player');
+ let pending=false;
+ const selected=()=>buttons.find(b=>b.getAttribute('aria-pressed')==='true')||buttons[0];
+ async function choose(button){
+   if(pending||!button||!player)return;pending=true;
+   switcher.setAttribute('aria-busy','true');status.textContent='Loading selected server…';
+   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
+   try{
+     const r=await fetch('/api/v1/episodes/'+encodeURIComponent(switcher.dataset.episode)+'/sources',{headers:{Accept:'application/json'},cache:'no-store',signal:controller.signal});
+     if(!r.ok)throw Error();
+     const json=await r.json(),source=json.data.find(s=>String(s.id)===button.dataset.source);
+     if(!source)throw Error();
+     player.src=source.embed_url;
+     buttons.forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button))});
+     status.textContent='Server selected. If playback fails, try another server.';
+   }catch{status.textContent='Could not select this server. Retry or refresh the episode page.'}
+   finally{clearTimeout(timer);pending=false;switcher.removeAttribute('aria-busy')}
+ }
+ buttons.forEach(b=>b.addEventListener('click',()=>choose(b)));
+ $('[data-server-retry]',switcher)?.addEventListener('click',()=>choose(selected()));
+ $('[data-server-next]',switcher)?.addEventListener('click',()=>choose(buttons[(buttons.indexOf(selected())+1)%buttons.length]));
+}
 })();
 </script>

@@ -77,7 +77,7 @@ class CatalogController extends Controller
         $data=$e->sources()->where('rights_confirmed',true)->get()->map(function($s){
             $video=VideoProvider::normalize($s->source_url);
             return $video ? ['id'=>$s->id,'provider'=>$video['provider'],'embed_url'=>$video['embed_url'],'language'=>$s->language,'quality'=>$s->quality] : null;
-        })->filter()->values();
+        })->filter()->unique(fn($source)=>VideoProvider::identity($source['embed_url']))->values();
         return response()->json(['data'=>$data])->header('Cache-Control','private, no-store');
     }
     public function home()

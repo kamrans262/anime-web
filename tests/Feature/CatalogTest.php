@@ -27,6 +27,22 @@ class CatalogTest extends TestCase
         return [$anime,$season,$episode];
     }
 
+    public function test_public_player_exposes_all_distinct_authorized_servers(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        for($i=1;$i<=7;$i++) $episode->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xtest'.$i,'rights_confirmed'=>true,'language'=>'en','position'=>$i]);
+        $episode->sources()->create(['provider'=>'dailymotion','source_url'=>'https://geo.dailymotion.com/player/test.html?video=xtest1','rights_confirmed'=>true,'position'=>8]);
+        $episode->sources()->create(['provider'=>'rumble','source_url'=>'https://rumble.com/embed/vhidden/','rights_confirmed'=>false,'position'=>9]);
+        $this->getJson('/api/v1/episodes/'.$episode->id.'/sources')->assertOk()->assertJsonCount(8,'data');
+        $this->get('/anime/'.$anime->slug.'/season-1/episode-1')->assertOk()->assertSee('Server 8')->assertSee('Try next server')->assertDontSee('Server 9');
+        $first=$episode->sources()->firstOrFail();
+        $this->actingAs($this->editor());
+        $rows=$episode->sources()->where('rights_confirmed',true)->get()->take(8)->map(fn($source)=>['url'=>$source->source_url,'rights'=>1,'language'=>'en'])->all();
+        $this->put(route('admin.episode.update',[$anime,$season,$episode]),['number'=>1,'is_published'=>1,'sources'=>$rows])->assertSessionHasNoErrors();
+        $this->assertSame($first->id,$episode->sources()->firstOrFail()->id);
+        $this->assertCount(8,$episode->sources);
+    }
+
     public function test_admin_catalog_workflow(): void
     {
         $this->actingAs($this->editor());

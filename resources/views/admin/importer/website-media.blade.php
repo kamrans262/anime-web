@@ -15,7 +15,7 @@
 @endif
 <div class="card">
 <p>Only explicit supported official embed URLs in approved episode-page markup are considered. Hidden player data, scripts, direct downloads and access restrictions are not processed. Subtitle and quality are unknown until verified.</p>
-<p>{{ $eligible }} reviewed episode-page paths are eligible. Existing sources are retained, with a maximum of five candidates per episode.</p>
+<p>{{ $eligible }} reviewed episode-page paths are eligible. Existing sources are retained, with a maximum of {{ \App\Services\Catalog\VideoProvider::MAX_SOURCES }} candidates per episode.</p>
 @if($job)
 <div class="grid">
 <div><span class="muted">Processed</span><div class="stat">{{ $job->processed }} / {{ $job->total }}</div></div>

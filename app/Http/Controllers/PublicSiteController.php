@@ -105,7 +105,7 @@ class PublicSiteController extends Controller
         $sources=$e->sources()->where('rights_confirmed',true)->get()->map(function($s){
             $video=VideoProvider::normalize($s->source_url);
             return $video ? $video+['id'=>$s->id,'language'=>$s->language,'quality'=>$s->quality,'uploaded_on'=>$s->uploaded_on] : null;
-        })->filter()->values();
+        })->filter()->unique(fn($source)=>VideoProvider::identity($source['embed_url']))->values();
         abort_if($sources->isEmpty(),404);
         $prev=$record->episodes()->published()->where('number','<',$episode)->orderByDesc('number')->first();
         $next=$record->episodes()->published()->where('number','>',$episode)->orderBy('number')->first();

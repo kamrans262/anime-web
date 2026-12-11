@@ -2,7 +2,17 @@
 @section('content')
 <section class="panel"><h1 class="watch-title">{{ $heading }}</h1>
 <div class="player"><iframe id="video-player" src="{{ $sources->first()['embed_url'] }}" title="{{ $heading }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-@if($sources->count()>1)<div class="source-switch" data-episode="{{ $episode->id }}">@foreach($sources as $source)<button class="btn secondary {{ $loop->first?'active':'' }}" type="button" data-source="{{ $source['id'] }}" aria-pressed="{{ $loop->first?'true':'false' }}">Source {{ $loop->iteration }} · {{ strtoupper($source['language']) }}</button>@endforeach<span class="card-sub" id="source-error" role="status"></span></div>@endif
+<div class="source-switch" data-episode="{{ $episode->id }}" role="group" aria-label="Video servers">
+@foreach($sources as $source)
+<button class="btn secondary {{ $loop->first?'active':'' }}" type="button" data-source="{{ $source['id'] }}" aria-pressed="{{ $loop->first?'true':'false' }}">Server {{ $loop->iteration }} · {{ ['dailymotion'=>'Dailymotion','youtube'=>'YouTube','rumble'=>'Rumble'][$source['provider']]??$source['provider'] }} · {{ strtoupper($source['language']) }} @if($source['quality']!=='auto') · {{ strtoupper($source['quality']) }} @endif</button>
+@endforeach
+<button class="btn secondary" type="button" data-server-retry>Reload server</button>
+@if($sources->count()>1)
+<button class="btn secondary" type="button" data-server-next>Try next server</button>
+@endif
+<span class="card-sub" id="source-error" role="status"></span>
+</div>
+<p class="card-sub content-pad">{{ $sources->count() }} video {{ $sources->count()===1?'server':'servers' }}. If playback is unavailable or slow, choose another server when available.</p>
 <div class="watch-controls">@if($prev)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($prev) }}">← Previous</a>@endif<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::season($season) }}">All Episodes</a>@if($next)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($next) }}">Next →</a>@endif</div>
 @if(auth()->user()?->isMemberActive())<div class="member-panel"><form class="member-inline" method="post" action="{{ route('member.history',$episode->id) }}">@csrf<input type="hidden" name="position_seconds" value="0"><input type="hidden" name="completed" value="1"><button class="btn secondary">✓ Mark as Watched</button><a class="small-link" href="{{ route('member.library',['kind'=>'history']) }}">Watch History</a></form><p class="card-sub">Embedded players may not expose playback progress. Mark the episode after watching.</p></div>@else<div class="member-panel"><a class="small-link" href="{{ route('member.login') }}">Sign in to save watch history</a></div>@endif
 <div class="content-pad"><p class="card-sub">Released {{ $episode->published_at->format('M j, Y') }} · {{ $season->title }} · Subtitle language: {{ strtoupper($sources->first()['language']) }}</p>@if($episode->title)<h2>{{ $episode->title }}</h2>@endif @if($episode->description)<p class="copy">{{ $episode->description }}</p>@endif <p><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">About {{ $anime->title }}</a></p></div></section>

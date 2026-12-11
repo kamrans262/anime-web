@@ -2,6 +2,7 @@
 namespace App\Services\Importer;
 
 use App\Models\ImportCatalog;
+use App\Services\Catalog\VideoProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,11 +88,12 @@ final class WebsiteMediaScanner
                     $added=0;$overflow=max(0,$result['total']-count($result['sources']));
                     foreach($payload['seasons'] as &$season) if($season['number']===$item['season']) {
                         foreach($season['episodes'] as &$episode) if($episode['number']===$item['number']) {
-                            $sources=collect($episode['sources']??[])->keyBy('url');
+                            $sources=collect($episode['sources']??[])->keyBy(fn($source)=>VideoProvider::identity($source['url'])??$source['url']);
                             foreach($result['sources'] as $candidate) {
-                                if($sources->has($candidate['url'])) continue;
-                                if($sources->count()>=5) { $overflow++;continue; }
-                                $sources->put($candidate['url'],$candidate);$added++;
+                                $key=VideoProvider::identity($candidate['url']);
+                                if($key===null || $sources->has($key)) continue;
+                                if($sources->count()>=VideoProvider::MAX_SOURCES) { $overflow++;continue; }
+                                $sources->put($key,$candidate);$added++;
                             }
                             $episode['sources']=$sources->values()->all();
                             break;
