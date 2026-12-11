@@ -219,6 +219,30 @@ HTML;
         $this->assertSame(0,\App\Models\Episode::published()->count());
     }
 
+    public function test_integrated_review_scans_only_selected_authorized_episodes(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.donghuaworld.authorized'=>true,'importer.websites.donghuaworld.media_authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
+        $response=$this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertOk()->assertSee('Find video sources & review',false);
+        $data=['token'=>$response->viewData('token'),'season'=>1,'type'=>'series','status'=>'ongoing','confirmed'=>'1','episodes'=>[2],'action'=>'media'];
+        $this->post(route('admin.importer.website.stage'),$data)->assertSessionHasErrors('media');
+        $this->assertDatabaseCount('import_catalogs',0);
+        $this->post(route('admin.importer.website.stage'),$data+['media_confirmed'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
+        $catalog=ImportCatalog::firstOrFail();
+        $this->assertDatabaseHas('import_website_media_scans',['catalog_id'=>$catalog->id,'status'=>'pending','total'=>1]);
+        $this->get(route('admin.importer.review',$catalog))->assertOk()->assertSee('Video servers')->assertSee('0 video sources')->assertDontSee('Queue draft import');
+        $this->getJson(route('admin.importer.website.media.status',$catalog))->assertOk()->assertJsonPath('status','pending')->assertJsonPath('total',1);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/example-series-episode-2-english-subtitles','text/html')->andReturn('<h1>Example Series Episode 2</h1><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe><iframe src="https://rumble.com/embed/vfixture/"></iframe>');
+        Cache::forget('donghua-web-discovery-donghuaworld');
+        $this->artisan('donghua:import-web-media')->assertSuccessful();
+        $this->getJson(route('admin.importer.website.media.status',$catalog))->assertOk()->assertJsonPath('status','completed')->assertJsonPath('counts.1:2',2);
+        $this->get(route('admin.importer.review',$catalog))->assertOk()->assertSee('2 video sources')->assertSee('Queue draft import');
+        $this->assertDatabaseCount('episode_sources',0);
+    }
+
     public function test_media_parser_rejects_wrong_episode_identity(): void
     {
         $this->expectException(\RuntimeException::class);

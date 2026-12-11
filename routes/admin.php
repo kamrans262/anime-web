@@ -20,6 +20,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::prefix('importer')->name('importer.')->controller(\App\Http\Controllers\Admin\ImporterController::class)->group(function(){
                 Route::get('/','index')->name('index');
                 Route::get('/website/media/{catalog}',[\App\Http\Controllers\Admin\WebsiteMediaController::class,'index'])->name('website.media');
+                Route::get('/website/media/{catalog}/status',[\App\Http\Controllers\Admin\WebsiteMediaController::class,'status'])->middleware('throttle:30,1,importer-media-status-')->name('website.media.status');
                 Route::post('/website/media/{catalog}/start',[\App\Http\Controllers\Admin\WebsiteMediaController::class,'start'])->middleware('throttle:3,1,importer-media-start-')->name('website.media.start');
                 Route::post('/website/media/{catalog}/cancel',[\App\Http\Controllers\Admin\WebsiteMediaController::class,'cancel'])->middleware('throttle:3,1,importer-media-cancel-')->name('website.media.cancel');
                 Route::get('/website/catalog',[\App\Http\Controllers\Admin\WebsiteCatalogController::class,'index'])->name('website.catalog');

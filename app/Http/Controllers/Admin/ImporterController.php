@@ -83,7 +83,17 @@ class ImporterController extends Controller
         $digest=DraftImporter::digest($catalog);
         $summary=collect($rows)->countBy('status');
         $suggestions=$catalog->anime?[]:(new AnimeMatcher())->suggestions($catalog->payload);
-        return view('admin.importer.review',compact('catalog','animes','target','rows','digest','summary','mapping','suggestions'));
+        $mediaJob=null;$mediaEnabled=false;$mediaEligible=0;$mediaStates=[];
+        if(str_starts_with($catalog->external_key,'web:')) {
+            $mediaEnabled=\App\Services\Importer\WebsiteDiscovery::mediaPermitted($catalog->provider);
+            $mediaEligible=count(app(\App\Services\Importer\WebsiteMediaScanner::class)->eligible($catalog));
+            $mediaJob=\Illuminate\Support\Facades\DB::table('import_website_media_scans')->where('catalog_id',$catalog->id)->first();
+            if($mediaJob) {
+                foreach(json_decode($mediaJob->items,true,32,JSON_THROW_ON_ERROR) as $index=>$item)
+                    $mediaStates[$item['season'].':'.$item['number']]=$index<$mediaJob->processed?'Checked':($mediaJob->status==='pending'?'Queued':'Not checked');
+            }
+        }
+        return view('admin.importer.review',compact('catalog','animes','target','rows','digest','summary','mapping','suggestions','mediaJob','mediaEnabled','mediaEligible','mediaStates'));
     }
 
     public function queue(Request $r,ImportCatalog $catalog,DraftImporter $importer)
@@ -106,6 +116,7 @@ class ImporterController extends Controller
             'range_to'=>['nullable','integer','between:1,100000'],
             'numbering_confirmed'=>['accepted'],
         ]);
+        if($r->boolean('authorize_sources') && str_starts_with($catalog->external_key,'web:') && \Illuminate\Support\Facades\DB::table('import_website_media_scans')->where('catalog_id',$catalog->id)->where('status','pending')->exists()) throw ValidationException::withMessages(['authorize_sources'=>'Finish or cancel the video source scan before importing playback sources.']);
         $create=$d['target']==='new';
         if(!$create && (!ctype_digit($d['target']) || !Anime::whereKey($d['target'])->exists()))
             throw ValidationException::withMessages(['target'=>'Select a valid destination anime.']);

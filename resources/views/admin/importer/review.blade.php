@@ -3,6 +3,9 @@
 @section('content')
 <main class="main">
 <div class="toolbar"><div><h1>{{ $catalog->title }}</h1><p class="muted">Review factual episode data and confirm the destination.</p></div><a class="btn secondary" href="{{ route('admin.importer.index',['provider'=>$catalog->provider]) }}">Back to catalog</a></div>
+@if(session('success'))
+<div class="success">{{ session('success') }}</div>
+@endif
 @if($errors->any())
 <div class="error"><ul>
 @foreach($errors->all() as $error)
@@ -10,11 +13,66 @@
 @endforeach
 </ul></div>
 @endif
+@if(str_starts_with($catalog->external_key,'web:'))
+<div class="card" style="margin-bottom:18px">
+<h2>Video servers</h2>
+<p class="muted">Official source candidates, not verified playback. Existing links are retained.</p>
+@if($mediaJob)
+<p id="media-progress" role="status" aria-live="polite">{{ ucfirst($mediaJob->status) }} · {{ $mediaJob->processed }} / {{ $mediaJob->total }} pages checked · {{ $mediaJob->found }} with candidates · {{ $mediaJob->added }} new links</p>
+<progress id="media-progress-bar" value="{{ $mediaJob->processed }}" max="{{ max(1,$mediaJob->total) }}" style="width:100%"></progress>
+@if($mediaJob->message)
+<p class="help">{{ $mediaJob->message }}</p>
+@endif
+@if($mediaJob->truncated)
+<p class="help">{{ $mediaJob->truncated }} candidate links exceeded the source limit.</p>
+@endif
+@endif
+@if($mediaJob && $mediaJob->status==='pending')
+<form method="post" action="{{ route('admin.importer.website.media.cancel',$catalog) }}">
+@csrf
+<input type="hidden" name="return_to" value="review">
+<button class="btn secondary">Cancel remaining scan</button>
+</form>
+<div style="margin-top:14px">
+@foreach($rows as $row)
+<div class="list-row"><strong>Episode {{ $row['number'] }}</strong><span class="muted" data-media-key="{{ $row['season'] }}:{{ $row['number'] }}">{{ count($row['sources']) }} video sources · {{ $mediaStates[$row['season'].':'.$row['number']]??'Not selected' }}</span></div>
+@endforeach
+</div>
+<script>
+(()=>{
+const url={{ \Illuminate\Support\Js::from(route('admin.importer.website.media.status',$catalog,false)) }};
+const progress=document.getElementById('media-progress'),bar=document.getElementById('media-progress-bar');
+async function poll(){
+try{
+const response=await fetch(url,{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store'});
+if(response.status===401||response.status===403){progress.textContent='Session expired. Reload the page.';return;}
+if(!response.ok)throw Error();
+const data=await response.json();
+if(data.status!=='pending'){location.reload();return;}
+progress.textContent=data.processed+' / '+data.total+' pages checked · '+data.found+' with candidates · '+data.added+' new links';
+bar.value=data.processed;bar.max=Math.max(1,data.total);
+document.querySelectorAll('[data-media-key]').forEach(row=>{const key=row.dataset.mediaKey;row.textContent=(data.counts[key]??0)+' video sources · '+(data.states[key]??'Not selected')});
+}catch{progress.textContent='Status temporarily unavailable. Retrying.';}
+setTimeout(poll,5000);
+}
+setTimeout(poll,5000);
+})();
+</script>
+@elseif($mediaEnabled && $mediaEligible)
+<form method="post" action="{{ route('admin.importer.website.media.start',$catalog) }}">
+@csrf
+<input type="hidden" name="return_to" value="review">
+<label class="check"><input type="checkbox" name="confirmed" value="1" required> I have permission to discover and reuse official video sources.</label>
+<button class="btn secondary">Scan video sources</button>
+</form>
+@else
+<p class="help">Video source discovery is not configured or no reviewed episode paths are available.</p>
+@endif
+</div>
+@endif
+@if(!$mediaJob || $mediaJob->status!=='pending')
 <div class="card" style="margin-bottom:18px">
 <h2>Destination anime</h2>
-@if(str_starts_with($catalog->external_key,'web:'))
-<p><a class="btn secondary" href="{{ route('admin.importer.website.media',$catalog) }}">Discover authorized video sources</a></p>
-@endif
 @if($catalog->anime)
 <p>Saved mapping: <strong>{{ $catalog->anime->title }}</strong></p>
 @endif
@@ -100,7 +158,7 @@
 @endif
 S{{ $row['season'] }} E{{ $row['number'] }} → S{{ $row['destination_season'] }} E{{ $row['destination_number'] }} <span class="pill" style="margin-left:8px">{{ $row['status'] }}</span>
 </label>
-<small class="muted">{{ $row['kind'] }} · {{ count($row['sources']) }} candidate sources · {{ $row['title']??'No title supplied' }} · Listed release: {{ $row['release_date']??'Unknown' }}</small>
+<small class="muted">{{ $row['kind'] }} · {{ count($row['sources']) }} video sources @if(str_starts_with($catalog->external_key,'web:')) · {{ $mediaStates[$row['season'].':'.$row['number']]??'Not checked' }} @endif · {{ $row['title']??'No title supplied' }} · Listed release: {{ $row['release_date']??'Unknown' }}</small>
 @if($row['description'] || $row['thumbnail_url'])
 <details><summary>Review optional licensed episode metadata</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $row['description'] }}</p><p style="overflow-wrap:anywhere">{{ $row['thumbnail_url'] }}</p></details>
 @endif
@@ -115,5 +173,7 @@ S{{ $row['season'] }} E{{ $row['number'] }} → S{{ $row['destination_season'] }
 @endforeach
 <div class="field"><label class="check"><input type="checkbox" name="numbering_confirmed" value="1" required> I confirm the season and episode numbering matches the destination.</label><label class="check"><input type="checkbox" name="authorize_sources" value="1"> I have verified permission for every selected video source and want to attach them. Leave unchecked to import episode metadata only.</label><label class="check"><input type="checkbox" name="append_sources" value="1"> Append newly authorized sources to existing selected episodes (maximum {{ \App\Services\Catalog\VideoProvider::MAX_SOURCES }} total; do not replace existing sources).</label></div>
 <button type="submit" class="btn">Queue draft import</button>
-</form></main>
+</form>
+@endif
+</main>
 @endsection

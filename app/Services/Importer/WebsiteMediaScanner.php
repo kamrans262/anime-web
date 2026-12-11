@@ -22,7 +22,7 @@ final class WebsiteMediaScanner
         return $items;
     }
 
-    public function start(ImportCatalog $catalog,int $userId,?int $season=null,?int $from=null,?int $to=null): bool
+    public function start(ImportCatalog $catalog,int $userId,?int $season=null,?int $from=null,?int $to=null,?array $selection=null): bool
     {
         if(!WebsiteDiscovery::mediaPermitted($catalog->provider)) throw ValidationException::withMessages(['media'=>'Authorized media discovery is not configured for this website.']);
         $lock=Cache::lock('donghua-media-scan-'.$catalog->id,60);
@@ -33,6 +33,7 @@ final class WebsiteMediaScanner
             $catalog->refresh();
             $items=$this->eligible($catalog);
             if($season!==null) $items=array_values(array_filter($items,fn($i)=>$i['season']===$season && $i['number']>=($from??1) && $i['number']<=($to??100000)));
+            if($selection!==null) $items=array_values(array_filter($items,fn($i)=>in_array($i['season'].':'.$i['number'],$selection,true)));
             if(!$items || count($items)>2000) throw ValidationException::withMessages(['media'=>'No eligible reviewed episode-page paths, or too many episodes.']);
             DB::table('import_website_media_scans')->updateOrInsert(['catalog_id'=>$catalog->id],[
                 'status'=>'pending','items'=>json_encode($items,JSON_THROW_ON_ERROR),'total'=>count($items),

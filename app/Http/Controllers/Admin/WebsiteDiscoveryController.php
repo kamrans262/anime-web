@@ -123,14 +123,16 @@ class WebsiteDiscoveryController extends Controller
         return redirect()->route('admin.importer.website',['provider'=>$d['provider']]);
     }
 
-    public function stage(Request $r,WebsiteDiscovery $web,CatalogSnapshot $validator,DraftImporter $importer)
+    public function stage(Request $r,WebsiteDiscovery $web,CatalogSnapshot $validator,DraftImporter $importer,\App\Services\Importer\WebsiteMediaScanner $scanner)
     {
         $d=$r->validate(['token'=>['required','string','size:48','alpha_num'],'season'=>['required','integer','between:1,999'],
             'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['ongoing','completed','upcoming'])],
-            'confirmed'=>['accepted'],'episodes'=>['nullable','array','max:2000'],'episodes.*'=>['integer','between:1,100000','distinct'],'all'=>['nullable','boolean']]);
+            'confirmed'=>['accepted'],'episodes'=>['nullable','array','max:2000'],'episodes.*'=>['integer','between:1,100000','distinct'],'all'=>['nullable','boolean'],'action'=>['nullable',Rule::in(['metadata','media'])],'media_confirmed'=>['nullable','boolean']]);
         $key='donghua-discovery-review-'.$r->user()->id.'-'.$d['token'];
         $saved=Cache::get($key);
         if(!$saved || !$web->enabled($saved['provider'])) throw ValidationException::withMessages(['token'=>'Review expired or website permission was disabled.']);
+        $scan=($d['action']??'metadata')==='media';
+        if($scan && (!WebsiteDiscovery::mediaPermitted($saved['provider']) || !$r->boolean('media_confirmed'))) throw ValidationException::withMessages(['media'=>'Authorized media access must be configured and confirmed before scanning.']);
         $series=$saved['series']; $episodes=[];
         if(isset($series['source_season']) && $series['source_season']!==(int)$d['season']) throw ValidationException::withMessages(['season'=>'Use the season identified in the visible episode listing.']);
         foreach($series['episodes'] as $ep) if($r->boolean('all')||in_array($ep['number'],array_map('intval',$d['episodes']??[]),true)) {
@@ -139,6 +141,8 @@ class WebsiteDiscoveryController extends Controller
             if(is_string($ep['path']??null) && strlen($ep['path'])<=255 && preg_match('~^/(?:watch/)?[a-z0-9][a-z0-9-]*/?$~D',$ep['path'])) $candidate['external_path']=$ep['path'];
             $episodes[]=$candidate;
         }
+        $selection=array_values(array_map(fn($ep)=>(int)$d['season'].':'.$ep['number'],array_filter($episodes,fn($ep)=>!empty($ep['external_path']))));
+        if($scan && !$selection) throw ValidationException::withMessages(['episodes'=>'Select at least one episode with a reviewed page path.']);
         $externalKey='web:'.$saved['slug'];
         $catalog=DB::transaction(function()use($saved,$externalKey,$series,$episodes,$d,$validator,$importer,$r){
         $existing=ImportCatalog::where('provider',$saved['provider'])->where('external_key',$externalKey)->lockForUpdate()->first();
@@ -165,6 +169,12 @@ class WebsiteDiscoveryController extends Controller
         return ImportCatalog::where('provider',$saved['provider'])->where('external_key',$externalKey)->firstOrFail();
         },3);
         Cache::forget($key);
-        return redirect()->route('admin.importer.review',$catalog);
+        $redirect=redirect()->route('admin.importer.review',$catalog);
+        if($scan) {
+            try { $started=$scanner->start($catalog,$r->user()->id,null,null,null,$selection); }
+            catch(ValidationException $e) { return $redirect->withErrors($e->errors()); }
+            return $redirect->with('success',$started?'Selected episodes saved. Video source discovery queued.':'A scan is already running for this title. Wait for it to finish or cancel it before starting another selection.');
+        }
+        return $redirect;
     }
 }

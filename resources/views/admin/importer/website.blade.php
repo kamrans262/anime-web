@@ -101,11 +101,17 @@
 @if(isset($comparison[$episode['number']]))
 <span class="pill">{{ $comparison[$episode['number']]['status']==='missing'?'Missing candidate':'Already recorded' }} · S{{ $comparison[$episode['number']]['destination_season'] }} E{{ $comparison[$episode['number']]['destination_number'] }}</span>
 @endif
-<small class="muted" style="overflow-wrap:anywhere">{{ $episode['path'] }}</small></div>
+<small class="muted">Episode page found · Video sources not checked in this listing</small></div>
 @endforeach
 <p class="help">Selecting none creates a title-only snapshot. For large lists use select-all or smaller selections to avoid PHP input limits.</p>
 <label class="check"><input type="checkbox" name="confirmed" value="1" required> I have checked the selected numbers against the series and confirmed that these are full episodes and factual metadata may be reused.</label>
-<button class="btn">Review & import</button>
+@if(\App\Services\Importer\WebsiteDiscovery::mediaPermitted($provider))
+<label class="check"><input type="checkbox" name="media_confirmed" value="1"> I have permission to discover and reuse official video sources for these episodes.</label>
+<div class="form-actions"><button class="btn" name="action" value="media">Find video sources & review</button><button class="btn secondary" name="action" value="metadata">Review episode information only</button></div>
+@else
+<p class="help">Public episode listing is ready. Authorized video source discovery is not configured for this provider. You can review episode information or add authorized sources manually.</p>
+<button class="btn" name="action" value="metadata">Review episodes</button>
+@endif
 </form>
 @endif
 </main>
