@@ -18,7 +18,7 @@
 @endforeach
 </div>
 @if(!$enabled)
-<p class="muted" style="margin-top:16px">Website browsing is disabled. After confirming permission, set IMPORTER_{{ strtoupper($provider) }}_WEB_AUTHORIZED=true on the server.</p>
+<p class="muted" style="margin-top:16px">Website browsing is disabled in server settings. Set IMPORTER_{{ strtoupper($provider) }}_WEB_AUTHORIZED=true to enable public listing discovery.</p>
 @else
 <p class="help">New requests respect the one-document-per-minute limit. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
 <p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
@@ -153,7 +153,7 @@
         try{
             const response=await fetch(statusUrl,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
             if(response.status===404){location.replace(resultUrl);return;}
-            if(response.status===401||response.status===403){if(message)message.textContent='Session expired or permission disabled. Reload the screen.';return;}
+            if(response.status===401||response.status===403){if(message)message.textContent='Session expired or browsing disabled. Reload the screen.';return;}
             if(!response.ok) throw new Error('Request status unavailable');
             const result=await response.json();
             if(result.status!=='pending'){location.replace(resultUrl);return;}

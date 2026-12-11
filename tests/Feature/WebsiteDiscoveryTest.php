@@ -62,6 +62,17 @@ HTML;
         $this->assertSame([['number'=>2,'path'=>'/watch/example-series-episode-2']],$parser->episodes($html,'chineseanimetv.com','example-series')['episodes']);
     }
 
+    public function test_public_listing_ui_does_not_require_media_authorization(): void
+    {
+        foreach(['donghuaworld','chineseanimetv','donghua4k','animexin'] as $provider) {
+            config(['importer.websites.'.$provider.'.authorized'=>true,'importer.websites.'.$provider.'.media_authorized'=>false]);
+            $this->assertTrue(app(\App\Services\Importer\WebsiteDiscovery::class)->enabled($provider));
+            $this->assertFalse(\App\Services\Importer\WebsiteDiscovery::mediaPermitted($provider));
+        }
+        $this->actingAs($this->admin());
+        $this->get(route('admin.importer.index'))->assertOk()->assertSee('Ready to browse')->assertDontSee('Permission required');
+    }
+
     public function test_parser_only_returns_unambiguous_factual_candidates(): void
     {
         $parser=new WebsiteCatalogParser();
@@ -86,6 +97,7 @@ HTML;
 
     public function test_disabled_website_does_not_contact_network(): void
     {
+        config(['importer.websites.donghuaworld.authorized'=>false]);
         $this->actingAs($this->admin());
         $this->mock(FeedTransport::class)->shouldNotReceive('document');
         $this->get(route('admin.importer.website'))->assertOk()->assertSee('Website browsing is disabled');

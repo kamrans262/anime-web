@@ -22,11 +22,11 @@
 <div class="grid" style="margin-top:16px">
 @foreach(array_intersect_key(config('importer.websites',[]),$providers) as $id=>$site)
 <div class="source-box"><strong>{{ $providers[$id] }}</strong><p class="muted">{{ $site['host'] }}</p>
-<span class="pill {{ $site['authorized']?'live':'' }}">{{ $site['authorized']?'Enabled':'Permission required' }}</span>
+<span class="pill {{ $site['authorized']?'live':'' }}">{{ $site['authorized']?'Ready to browse':'Disabled' }}</span>
 <div class="form-actions" style="margin-top:10px"><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$id]) }}">Browse</a><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$id]) }}">Saved titles</a></div></div>
 @endforeach
 </div>
-<p class="help">No automatic publishing. Existing records and SEO URLs remain unchanged. Website permission must be configured on the server; video reuse requires separate rights.</p>
+<p class="help">No automatic publishing. Existing records and SEO URLs remain unchanged. Public listings are checked subject to each website's access policy. Playback sources require separate authorization.</p>
 </section>
 <details class="card" style="margin-bottom:18px" @if($provider!=='donghuaworld') open @endif>
 <summary>Advanced licensed feed and snapshot settings</summary>

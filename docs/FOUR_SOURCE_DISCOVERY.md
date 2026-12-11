@@ -6,4 +6,4 @@ Public observations: DonghuaWorld /anime/ with paginated results; ChineseAnimeTV
 
 Admin > Content Importer > Quick episode discovery. Paste a full series URL. The allowlisted host selects the provider and only a validated slug reaches the fixed-path transport. Browse or search saved titles if preferred. Review and import drafts. Existing rate limits, robots checks, duplicate handling, source permissions and explicit publishing remain.
 
-All website permission flags default to false. Enable each only after confirming permission, using the variables in .env.example. Media rights are separate. No restriction bypass, private player data, download or video proxy is added.
+Public factual listing discovery defaults to enabled, subject to robots and access policy. The legacy WEB_AUTHORIZED environment flags act as operator enable/disable switches; explicit false values still disable browsing. They are not a representation of a media license. Media discovery and licensed feeds default to disabled and media rights remain separate. No restriction bypass, private player data, download or video proxy is added.
