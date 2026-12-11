@@ -23,6 +23,7 @@
 @foreach(array_intersect_key(config('importer.websites',[]),$providers) as $id=>$site)
 <div class="source-box"><strong>{{ $providers[$id] }}</strong><p class="muted">{{ $site['host'] }}</p>
 <span class="pill {{ $site['authorized']?'live':'' }}">{{ $site['authorized']?'Ready to browse':'Disabled' }}</span>
+<span class="pill {{ \App\Services\Importer\WebsiteDiscovery::mediaPermitted($id)?'live':'' }}">{{ \App\Services\Importer\WebsiteDiscovery::mediaPermitted($id)?'Video discovery enabled':'Video discovery disabled' }}</span>
 <div class="form-actions" style="margin-top:10px"><a class="btn secondary" href="{{ route('admin.importer.website',['provider'=>$id]) }}">Browse</a><a class="btn secondary" href="{{ route('admin.importer.website.catalog',['provider'=>$id]) }}">Saved titles</a></div></div>
 @endforeach
 </div>

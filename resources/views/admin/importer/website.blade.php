@@ -96,13 +96,6 @@
 <div class="field"><label>Status</label><select name="status"><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="upcoming">Upcoming</option></select></div>
 </div>
 <label class="check"><input type="checkbox" name="all" value="1"> Select all full episodes after checking the listing</label>
-@foreach($series['episodes'] as $episode)
-<div class="list-row"><label class="check"><input type="checkbox" name="episodes[]" value="{{ $episode['number'] }}"> Episode {{ $episode['number'] }}</label>
-@if(isset($comparison[$episode['number']]))
-<span class="pill">{{ $comparison[$episode['number']]['status']==='missing'?'Missing candidate':'Already recorded' }} · S{{ $comparison[$episode['number']]['destination_season'] }} E{{ $comparison[$episode['number']]['destination_number'] }}</span>
-@endif
-<small class="muted">Episode page found · Video sources not checked in this listing</small></div>
-@endforeach
 <p class="help">Selecting none creates a title-only snapshot. For large lists use select-all or smaller selections to avoid PHP input limits.</p>
 <label class="check"><input type="checkbox" name="confirmed" value="1" required> I have checked the selected numbers against the series and confirmed that these are full episodes and factual metadata may be reused.</label>
 @if(\App\Services\Importer\WebsiteDiscovery::mediaPermitted($provider))
@@ -112,6 +105,14 @@
 <p class="help">Public episode listing is ready. Authorized video source discovery is not configured for this provider. You can review episode information or add authorized sources manually.</p>
 <button class="btn" name="action" value="metadata">Review episodes</button>
 @endif
+
+@foreach($series['episodes'] as $episode)
+<div class="list-row"><label class="check"><input type="checkbox" name="episodes[]" value="{{ $episode['number'] }}"> Episode {{ $episode['number'] }}</label>
+@if(isset($comparison[$episode['number']]))
+<span class="pill">{{ $comparison[$episode['number']]['status']==='missing'?'Missing candidate':'Already recorded' }} · S{{ $comparison[$episode['number']]['destination_season'] }} E{{ $comparison[$episode['number']]['destination_number'] }}</span>
+@endif
+<small class="muted">Episode page found · Select and scan to discover video sources</small></div>
+@endforeach
 </form>
 @endif
 </main>

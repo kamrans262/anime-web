@@ -62,6 +62,15 @@ HTML;
         $this->assertSame([['number'=>2,'path'=>'/watch/example-series-episode-2']],$parser->episodes($html,'chineseanimetv.com','example-series')['episodes']);
     }
 
+    public function test_all_four_configured_websites_have_media_discovery_enabled(): void
+    {
+        foreach(['donghuaworld','chineseanimetv','donghua4k','animexin'] as $provider) {
+            $this->assertTrue(\App\Services\Importer\WebsiteDiscovery::mediaPermitted($provider));
+        }
+        $this->actingAs($this->admin());
+        $this->get(route('admin.importer.index'))->assertOk()->assertSee('Video discovery enabled')->assertDontSee('Video discovery disabled');
+    }
+
     public function test_public_listing_ui_does_not_require_media_authorization(): void
     {
         foreach(['donghuaworld','chineseanimetv','donghua4k','animexin'] as $provider) {
@@ -182,7 +191,7 @@ HTML;
     public function test_permissioned_media_discovery_stages_only_explicit_supported_embeds(): void
     {
         $this->actingAs($this->admin());
-        config(['importer.websites.donghuaworld.authorized'=>true]);
+        config(['importer.websites.donghuaworld.authorized'=>true,'importer.websites.donghuaworld.media_authorized'=>false]);
         $transport=$this->mock(FeedTransport::class);
         $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
         $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
