@@ -84,7 +84,7 @@ class PublicSiteController extends Controller
         $schema=['@type'=>$anime->type==='movie'?'Movie':'TVSeries','name'=>$anime->title,'url'=>$canonical,'description'=>$anime->description];
         if($anime->poster_url)$schema['image']=Media::publicUrl($anime->poster_url);
         if($anime->original_title)$schema['alternateName']=$anime->original_title;
-        return $this->render($r,'anime',compact('anime','seasons','articles','kinds','related','latestSeason','ratingSummary','memberState'),$this->meta($anime,$anime->title,$anime->description,$canonical,$anime->poster_url),$this->baseCrumbs()+[$anime->title=>$canonical],[$schema]);
+        return $this->render($r,'anime',compact('anime','seasons','articles','kinds','related','latestSeason','ratingSummary','memberState'),$this->meta($anime,$anime->title,$anime->description,$canonical,$anime->poster_url)+['image_alt'=>($anime->catalog_details['poster_alt']??null) ?: $anime->title.' poster'],$this->baseCrumbs()+[$anime->title=>$canonical],[$schema]);
     }
     public function season(Request $r,string $slug,int $season)
     {

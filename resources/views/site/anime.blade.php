@@ -1,6 +1,6 @@
 @extends('site.layout')
 @section('content')
-<section class="panel"><div class="section-head"><h2>Series Information</h2></div><div class="detail-hero">@include('site.poster',['title'=>$anime->title,'image'=>$anime->poster_url,'label'=>null,'play'=>false])
+<section class="panel"><div class="section-head"><h2>Series Information</h2></div><div class="detail-hero">@include('site.poster',['title'=>$anime->title,'image'=>$anime->poster_url,'posterAlt'=>$anime->catalog_details['poster_alt']??null,'label'=>null,'play'=>false])
 <div><h1>{{ $anime->title }}</h1>@if($anime->original_title)<p class="card-sub">{{ $anime->original_title }}</p>@endif
 @if($anime->aliases)<p class="card-sub">Also known as: {{ $anime->aliases }}</p>@endif
 <p class="copy">{{ $anime->description }}</p>

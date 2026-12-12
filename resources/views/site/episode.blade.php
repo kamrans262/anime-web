@@ -19,7 +19,7 @@
 @include('site.advertisement',['placement'=>'episode_below_player'])
 <section class="panel"><div class="section-head"><h2>About {{ $anime->title }}</h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">Series details</a></div>
 <div class="detail-hero">
-@include('site.poster',['title'=>$anime->title,'image'=>$season->poster_url ?: $anime->poster_url,'label'=>null,'play'=>false])
+@include('site.poster',['title'=>$anime->title,'image'=>$season->poster_url ?: $anime->poster_url,'posterAlt'=>$season->poster_url ? null : ($anime->catalog_details['poster_alt']??null),'label'=>null,'play'=>false])
 <div>
 @if($anime->original_title)<p class="card-sub">{{ $anime->original_title }}</p>@endif
 @if($anime->aliases)<p class="card-sub">Also known as: {{ $anime->aliases }}</p>@endif

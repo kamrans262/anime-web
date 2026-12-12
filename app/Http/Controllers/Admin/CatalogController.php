@@ -42,7 +42,8 @@ class CatalogController extends Controller
             'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
             'release_year'=>['nullable','integer','min:1900','max:2100'],'studio'=>['nullable','string','max:180'],'genres'=>['nullable','string','max:1000'],
             'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules(),
-            'catalog_details'=>['nullable','array:scope,season_number,format,release_date,country,language,subtitles,network,duration_minutes,episode_count'],
+            'catalog_details'=>['nullable','array:scope,season_number,format,release_date,country,language,subtitles,network,duration_minutes,episode_count,poster_alt'],
+            'catalog_details.poster_alt'=>['nullable','string','max:200'],
             'catalog_details.scope'=>['nullable',Rule::in(['series','season'])],
             'catalog_details.season_number'=>['nullable','integer','between:1,999','required_if:catalog_details.scope,season'],
             'catalog_details.format'=>['nullable','string','max:50'],
@@ -54,7 +55,7 @@ class CatalogController extends Controller
             'catalog_details.duration_minutes'=>['nullable','integer','between:1,999'],
             'catalog_details.episode_count'=>['nullable','integer','between:1,100000']
         ]);
-        $d['poster_url']=Media::save($r,'poster_url'); $d['is_published']=$r->boolean('is_published');
+        $d['poster_url']=Media::save($r,'poster_url',($d['title']).(!empty($d['release_year'])?'-'.$d['release_year']:'').'-poster'); $d['is_published']=$r->boolean('is_published');
         if ($d['is_published'] && !$d['poster_url']) throw ValidationException::withMessages(['poster_url'=>'Add a poster before publishing.']);
         $anime=DB::transaction(function()use($d,$anime){
             $studio=trim($d['studio']??'');

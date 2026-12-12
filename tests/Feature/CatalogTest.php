@@ -43,6 +43,21 @@ class CatalogTest extends TestCase
         $this->assertCount(8,$episode->sources);
     }
 
+    public function test_anime_poster_has_descriptive_local_filename_and_editable_alt(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->actingAs($this->editor());
+        $this->get('/admin/anime/create')->assertOk()->assertSee('Select a poster')->assertSee('Poster alt text (SEO)');
+        $file=\Illuminate\Http\UploadedFile::fake()->image('downloaded.png',400,600);
+        $data=['title'=>'Example Donghua','description'=>'Original description.','type'=>'series','status'=>'ongoing','release_year'=>2025,'is_published'=>1,'catalog_details'=>['poster_alt'=>'Example Donghua illustrated character poster']];
+        $this->post('/admin/anime',$data+['poster_url_file'=>$file])->assertSessionHasNoErrors()->assertRedirect();
+        $anime=Anime::firstOrFail();
+        $this->assertMatchesRegularExpression('~^/storage/catalog/example-donghua-2025-poster-[a-z0-9]{16}\.png$~',$anime->poster_url);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists(substr($anime->poster_url,9));
+        $this->put(route('admin.anime.update',$anime),$data+['poster_url'=>$anime->poster_url])->assertSessionHasNoErrors();
+        $this->get('/anime/'.$anime->slug)->assertOk()->assertSee('alt="Example Donghua illustrated character poster"',false)->assertSee('property="og:image:alt" content="Example Donghua illustrated character poster"',false)->assertSee('name="twitter:image:alt"',false);
+    }
+
     public function test_admin_catalog_workflow(): void
     {
         $this->actingAs($this->editor());
