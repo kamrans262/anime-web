@@ -75,6 +75,32 @@ class CatalogTest extends TestCase
         $this->assertDatabaseCount('animes',1);
     }
 
+    public function test_bulk_episode_publication_preserves_sources_and_skips_unready_episodes(): void
+    {
+        [$anime,$season,$existing]=$this->catalog();
+        $draft=$season->episodes()->create(['number'=>2,'title'=>'Keep title']);
+        $source=$draft->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xbulk2','rights_confirmed'=>true]);
+        $missing=$season->episodes()->create(['number'=>3]);
+        $scheduled=$season->episodes()->create(['number'=>4,'published_at'=>now()->addDay()]);
+        $scheduled->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xbulk4','rights_confirmed'=>true]);
+        $date=$scheduled->published_at->toISOString();
+        $this->actingAs($this->editor());
+        $this->get(route('admin.episodes.index'))->assertOk()->assertSee('Select all on this page')->assertSee('Publish selected');
+        $this->get(route('admin.season.show',[$anime,$season]))->assertOk()->assertSee('Publish selected');
+        $this->post(route('admin.episodes.bulk'),['action'=>'publish','episodes'=>[$draft->id,$missing->id,$existing->id,$scheduled->id]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertTrue($draft->fresh()->is_published);
+        $this->assertNotNull($draft->fresh()->published_at);
+        $this->assertSame('Keep title',$draft->fresh()->title);
+        $this->assertSame($source->id,$draft->sources()->firstOrFail()->id);
+        $this->assertFalse($missing->fresh()->is_published);
+        $this->assertSame($date,$scheduled->fresh()->published_at->toISOString());
+        $this->assertTrue($scheduled->fresh()->is_published);
+        $this->post(route('admin.episodes.bulk'),['action'=>'unpublish','episodes'=>[$draft->id],'season_id'=>$season->id])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertFalse($draft->fresh()->is_published);
+        $this->assertTrue($existing->fresh()->is_published);
+        $this->actingAs(User::factory()->create())->post(route('admin.episodes.bulk'),['action'=>'publish','episodes'=>[$draft->id]])->assertForbidden();
+    }
+
     public function test_admin_catalog_workflow(): void
     {
         $this->actingAs($this->editor());

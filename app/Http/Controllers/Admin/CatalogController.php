@@ -23,6 +23,42 @@ class CatalogController extends Controller
         $episodes=Episode::with('season.anime')->withCount('sources')->latest('id')->paginate(25);
         return view('admin.catalog.episodes',compact('episodes'));
     }
+    public function bulkEpisodes(Request $r)
+    {
+        $d=$r->validate([
+            'action'=>['required',Rule::in(['publish','unpublish'])],
+            'episodes'=>['required','array','min:1','max:100'],
+            'episodes.*'=>['required','integer','distinct','exists:episodes,id'],
+            'season_id'=>['nullable','integer','exists:seasons,id'],
+            'page'=>['nullable','integer','min:1','max:100000'],
+        ]);
+        $season=isset($d['season_id'])?Season::with('anime')->findOrFail($d['season_id']):null;
+        $publish=$d['action']==='publish';
+        [$changed,$unchanged,$skipped]=DB::transaction(function()use($d,$season,$publish){
+            $rows=Episode::whereIn('id',$d['episodes'])->when($season,fn($q)=>$q->where('season_id',$season->id))->orderBy('id')->lockForUpdate()->with(['season.anime','sources'])->get();
+            if($rows->count()!==count($d['episodes']))throw ValidationException::withMessages(['episodes'=>'The selected episodes no longer match this list. Refresh and try again.']);
+            $changed=0;$unchanged=0;$skipped=0;
+            foreach($rows as $episode){
+                if($publish){
+                    if(!$episode->season->is_published||!$episode->season->anime->is_published||!$episode->sources->contains(fn($source)=>$source->rights_confirmed&&VideoProvider::normalize($source->source_url)!==null)){
+                        $skipped++;continue;
+                    }
+                    if($episode->is_published&&$episode->published_at){$unchanged++;continue;}
+                    $episode->update(['is_published'=>true,'published_at'=>$episode->published_at??now()]);
+                }else{
+                    if(!$episode->is_published){$unchanged++;continue;}
+                    $episode->update(['is_published'=>false]);
+                }
+                $changed++;
+            }
+            return [$changed,$unchanged,$skipped];
+        },3);
+        $message=$changed.' episode(s) '.($publish?'published or scheduled':'unpublished').'. '.$unchanged.' already in the requested state.';
+        if($skipped)$message.=' '.$skipped.' skipped: publish the anime and season first and ensure at least one authorized supported video source.';
+        $params=['page'=>$d['page']??1];
+        return ($season?redirect()->route('admin.season.show',[$season->anime,$season]+$params):redirect()->route('admin.episodes.index',$params))->with('success',$message);
+    }
+
     public function animeForm(?Anime $anime=null)
     {
         return view('admin.catalog.anime',['anime'=>$anime,'studios'=>Studio::orderBy('name')->pluck('name'),'genres'=>Genre::orderBy('name')->pluck('name')]);
