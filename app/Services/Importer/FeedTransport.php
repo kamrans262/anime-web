@@ -19,7 +19,12 @@ class FeedTransport
         return $this->fetch($url,$format);
     }
 
-    private function fetch(string $url,string $accept): string
+    public function image(string $url): string
+    {
+        return $this->fetch($url,'image/jpeg,image/png,image/webp',5242880);
+    }
+
+    private function fetch(string $url,string $accept,int $limit=self::MAX_BYTES): string
     {
         $p=parse_url($url);
         if(!is_array($p) || ($p['scheme']??'')!=='https' || isset($p['user']) || isset($p['pass']) ||
@@ -63,8 +68,8 @@ class FeedTransport
                     if(stripos($line,'Retry-After:')===0) $retryAfter=trim(substr($line,12));
                     return strlen($line);
                 },
-                CURLOPT_WRITEFUNCTION=>function($handle,string $chunk)use(&$body){
-                    if(strlen($body)+strlen($chunk)>self::MAX_BYTES) return 0;
+                CURLOPT_WRITEFUNCTION=>function($handle,string $chunk)use(&$body,$limit){
+                    if(strlen($body)+strlen($chunk)>$limit) return 0;
                     $body.=$chunk;
                     return strlen($chunk);
                 },

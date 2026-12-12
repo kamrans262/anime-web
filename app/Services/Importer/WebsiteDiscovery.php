@@ -35,7 +35,7 @@ final class WebsiteDiscovery
         return (new MediaCandidateParser())->parse($html,$number);
     }
 
-    private function fetch(string $provider,string $path): array
+    private function fetch(string $provider,string $path,bool $image=false): array
     {
         if(!$this->enabled($provider)) throw new RuntimeException('Website discovery is disabled.');
         $host=config('importer.websites.'.$provider.'.host');
@@ -65,7 +65,7 @@ final class WebsiteDiscovery
             $delay=max($delay,$required);
             // When robots specifies a crawl delay, also observe it after fetching robots.
             if($freshRobots && $required>0) throw new WebsiteCooldown('Waiting after robots policy request.');
-            return [$this->transport->document('https://'.$host.$path,'text/html'),$host];
+            return [$image?$this->transport->image('https://'.$host.$path):$this->transport->document('https://'.$host.$path,'text/html'),$host];
         } catch(WebsiteHttpException $e) {
             $delay=max($delay,$e->backoffSeconds());
             throw $e;
@@ -85,11 +85,28 @@ final class WebsiteDiscovery
         return $this->parser->titles($html,$host);
     }
 
-    public function series(string $provider,string $slug): array
+    public function details(string $provider,string $slug): array
+    {
+        $path=$this->seriesPath($provider,$slug);
+        [$html,$host]=$this->fetch($provider,$path);
+        return (new AnimeDetailsParser())->parse($html,$host);
+    }
+
+    public function poster(string $provider,string $path): string
+    {
+        if(!preg_match('~^/[a-zA-Z0-9_./%\~-]+\.(?:jpg|jpeg|png|webp)$~iD',$path)||str_contains(rawurldecode($path),'..')||str_starts_with($path,'//')) throw new RuntimeException('Unsupported poster path.');
+        return $this->fetch($provider,$path,true)[0];
+    }
+
+    private function seriesPath(string $provider,string $slug): string
     {
         if(!preg_match('/^[a-z0-9][a-z0-9-]{0,150}$/D',$slug)||(in_array($slug,['anime','anime-list','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register','about-us'],true)||preg_match('/-episode-[0-9]/i',$slug))) throw new RuntimeException('Invalid series identifier.');
-        $path=config('importer.websites.'.$provider.'.series_prefix','/anime/').$slug.config('importer.websites.'.$provider.'.series_suffix','/');
-        [$html,$host]=$this->fetch($provider,$path);
+        return config('importer.websites.'.$provider.'.series_prefix','/anime/').$slug.config('importer.websites.'.$provider.'.series_suffix','/');
+    }
+
+    public function series(string $provider,string $slug): array
+    {
+        [$html,$host]=$this->fetch($provider,$this->seriesPath($provider,$slug));
         return $this->parser->episodes($html,$host,$slug);
     }
 }

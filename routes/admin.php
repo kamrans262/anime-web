@@ -68,6 +68,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::get('/anime','index')->name('anime.index');
             Route::get('/episodes','allEpisodes')->name('episodes.index');
             Route::get('/anime/create','animeForm')->name('anime.create');
+            Route::post('/anime/autofill',[\App\Http\Controllers\Admin\AnimeAutofillController::class,'details'])->middleware('throttle:20,1,anime-autofill-')->name('anime.autofill');
+            Route::post('/anime/autofill/poster',[\App\Http\Controllers\Admin\AnimeAutofillController::class,'poster'])->middleware('throttle:20,1,anime-autofill-poster-')->name('anime.autofill.poster');
             Route::post('/anime','saveAnime')->name('anime.store');
             Route::get('/anime/{anime}','show')->name('anime.show');
             Route::get('/anime/{anime}/edit','animeForm')->name('anime.edit');
