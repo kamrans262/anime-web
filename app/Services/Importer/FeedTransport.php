@@ -45,7 +45,7 @@ class FeedTransport
             $addresses[]=$ip;
         }
         if(!$addresses) throw new RuntimeException('Feed hostname did not resolve.');
-        $body='';$retryAfter=null;
+        $body='';$retryAfter=null;$challenge=false;
         $curl=curl_init($url);
         if(!$curl) throw new RuntimeException('Feed transport unavailable.');
         try {
@@ -63,9 +63,10 @@ class FeedTransport
                 CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
                 CURLOPT_HTTPHEADER=>['Accept: '.$accept],
                 CURLOPT_USERAGENT=>'Donghua4All-Catalog/1.0',
-                CURLOPT_HEADERFUNCTION=>function($handle,string $line)use(&$retryAfter){
-                    if(stripos($line,'HTTP/')===0) $retryAfter=null;
+                CURLOPT_HEADERFUNCTION=>function($handle,string $line)use(&$retryAfter,&$challenge){
+                    if(stripos($line,'HTTP/')===0){$retryAfter=null;$challenge=false;}
                     if(stripos($line,'Retry-After:')===0) $retryAfter=trim(substr($line,12));
+                    if(stripos($line,'cf-mitigated:')===0)$challenge=strtolower(trim(substr($line,13)))==='challenge';
                     return strlen($line);
                 },
                 CURLOPT_WRITEFUNCTION=>function($handle,string $chunk)use(&$body,$limit){
@@ -78,7 +79,7 @@ class FeedTransport
             $status=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
             if($ok===false || !hash_equals($addresses[0],(string)curl_getinfo($curl,CURLINFO_PRIMARY_IP)))
                 throw new RuntimeException('Feed fetch failed.');
-            if($status!==200) throw new WebsiteHttpException((int)$status,$retryAfter);
+            if($status!==200) throw new WebsiteHttpException((int)$status,$retryAfter,$challenge);
         } finally { curl_close($curl); }
         return $body;
     }

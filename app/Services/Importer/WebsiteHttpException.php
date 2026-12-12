@@ -3,9 +3,9 @@ namespace App\Services\Importer;
 
 final class WebsiteHttpException extends \RuntimeException
 {
-    public function __construct(public readonly int $status,public readonly ?string $retryAfter=null)
+    public function __construct(public readonly int $status,public readonly ?string $retryAfter=null,public readonly bool $challenge=false,public readonly ?string $resource=null)
     {
-        parent::__construct('Remote HTTP request refused or unavailable (HTTP '.$status.').');
+        parent::__construct('Remote HTTP request refused or unavailable (HTTP '.$status.').'.($resource?' Resource: '.$resource.'.':'').($challenge?' The server explicitly reported a Cloudflare challenge.':''));
     }
 
     public function backoffSeconds(): int

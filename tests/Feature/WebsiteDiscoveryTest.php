@@ -288,6 +288,20 @@ HTML;
         (new \App\Services\Importer\MediaCandidateParser())->parse('<html><h1>Example Series Episode 2</h1><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></html>',1);
     }
 
+    public function test_robots_refusal_reports_exact_resource_and_explicit_challenge(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.donghuaworld.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andThrow(new \App\Services\Importer\WebsiteHttpException(403,null,true));
+        $this->post(route('admin.importer.website.series'),['provider'=>'donghuaworld','slug'=>'example-series'])->assertRedirect();
+        $info=app(\App\Services\Importer\InteractiveDiscovery::class)->cooldownInfo('donghuaworld');
+        $this->assertSame('donghuaworld.com/robots.txt',$info['resource']);
+        $this->assertTrue($info['challenge']);
+        $this->assertStringContainsString('HTTP 403',$info['message']);
+        $this->assertGreaterThanOrEqual(3599,$info['remaining']);
+    }
+
     public function test_extended_backoff_finishes_pending_request_and_preserves_cached_results(): void
     {
         $this->actingAs($this->admin());
@@ -306,7 +320,7 @@ HTML;
         $interactive=app(\App\Services\Importer\InteractiveDiscovery::class);
         $this->assertFalse($interactive->cooldownInfo('donghuaworld')['blocked']);
         $job=$interactive->request(auth()->id(),'animexin','series','another-series');
-        $this->getJson(route('admin.importer.website.request-status',['provider'=>'animexin','request'=>$job->request_key]))->assertOk()->assertJsonPath('status','failed')->assertJsonPath('reason.status',403);
+        $this->getJson(route('admin.importer.website.request-status',['provider'=>'animexin','request'=>$job->request_key]))->assertOk()->assertJsonPath('status','failed')->assertJsonPath('reason.status',403)->assertJsonPath('reason.resource','animexin.dev/another-series/')->assertJsonPath('reason.challenge',false);
         $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'failed']);
     }
 

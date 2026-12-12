@@ -44,6 +44,7 @@ final class WebsiteDiscovery
         $key='donghua-web-discovery-'.$provider;
         $lock=Cache::lock($key.'-lock',60);
         if(!$lock->get()) throw new WebsiteCooldown('Website request already in progress.');
+        $resource=$host.'/robots.txt';
         $delay=0;$reason=['kind'=>'normal','message'=>'Normal request spacing.'];
         try {
             if(Cache::has($key)) throw new WebsiteCooldown('Website discovery cooldown active.');
@@ -67,11 +68,13 @@ final class WebsiteDiscovery
             if($required>$max)$reason=['kind'=>'crawl_delay','message'=>'Source specifies a longer crawl delay.'];
             // When robots specifies a crawl delay, also observe it after fetching robots.
             if($freshRobots && $required>0) throw new WebsiteCooldown('Waiting after robots policy request.');
+            $resource=$host.(parse_url($path,PHP_URL_PATH)?:'/');
             return [$image?$this->transport->image('https://'.$host.$path):$this->transport->document('https://'.$host.$path,'text/html'),$host];
         } catch(WebsiteHttpException $e) {
             $delay=max($delay,$e->backoffSeconds());
-            $reason=['kind'=>'http','status'=>$e->status,'message'=>$e->getMessage()];
-            throw $e;
+            $failure=new WebsiteHttpException($e->status,$e->retryAfter,$e->challenge,$resource);
+            $reason=['kind'=>'http','status'=>$e->status,'resource'=>$resource,'challenge'=>$e->challenge,'message'=>$failure->getMessage()];
+            throw $failure;
         } finally {
             if($delay>0){
                 Cache::put($key,now()->timestamp+$delay,$delay);
