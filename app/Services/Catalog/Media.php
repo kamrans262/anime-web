@@ -77,8 +77,16 @@ final class Media
         return '/storage/'.$path;
     }
 
+    public static function renderUrl(?string $path): ?string
+    {
+        if($path&&preg_match('~^/storage/catalog/([a-zA-Z0-9-]{1,180}\.(?:jpg|jpeg|png|webp))$~D',$path,$m))
+            return route('public.catalog-image.direct',['filename'=>$m[1]],false);
+        return $path;
+    }
+
     public static function publicUrl(?string $path): ?string
     {
-        return $path && str_starts_with($path,'/storage/') ? PublicUrls::absolute($path) : $path;
+        $path=self::renderUrl($path);
+        return $path&&str_starts_with($path,'/')?PublicUrls::absolute($path):$path;
     }
 }

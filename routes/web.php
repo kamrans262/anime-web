@@ -4,6 +4,7 @@ use App\Http\Controllers\{PublicSiteController,SitemapController};
 
 // Serve catalog images when the hosting document root cannot follow the storage symlink.
 Route::get('/storage/catalog/{filename}',\App\Http\Controllers\CatalogImageController::class)->where('filename','[a-zA-Z0-9-]{1,180}\.(?:jpg|jpeg|png|webp)')->name('public.catalog-image');
+Route::get('/catalog-images/{filename}',\App\Http\Controllers\CatalogImageController::class)->where('filename','[a-zA-Z0-9-]{1,180}\.(?:jpg|jpeg|png|webp)')->name('public.catalog-image.direct');
 Route::controller(PublicSiteController::class)->group(function(){
     Route::get('/','home')->name('public.home');
     Route::get('/donghua','catalog')->name('public.catalog');
