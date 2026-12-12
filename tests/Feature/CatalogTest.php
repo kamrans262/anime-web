@@ -58,6 +58,23 @@ class CatalogTest extends TestCase
         $this->get('/anime/'.$anime->slug)->assertOk()->assertSee('alt="Example Donghua illustrated character poster"',false)->assertSee('property="og:image:alt" content="Example Donghua illustrated character poster"',false)->assertSee('name="twitter:image:alt"',false);
     }
 
+    public function test_real_webp_bytes_are_accepted_and_non_images_are_rejected(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->actingAs($this->editor());
+        $data=['title'=>'WebP Series','type'=>'series','status'=>'ongoing'];
+        // A valid 1x1 WebP fixture; deliberately use a generic filename and MIME.
+        $bytes=base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA');
+        $file=\Illuminate\Http\UploadedFile::fake()->createWithContent('poster.bin',$bytes);
+        $this->post('/admin/anime',$data+['poster_url_file'=>$file])->assertSessionHasNoErrors()->assertRedirect();
+        $anime=Anime::firstOrFail();
+        $this->assertStringEndsWith('.webp',$anime->poster_url);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists(substr($anime->poster_url,9));
+        $bad=\Illuminate\Http\UploadedFile::fake()->createWithContent('bad.webp','<html>Not an image</html>');
+        $this->post('/admin/anime',$data+['poster_url_file'=>$bad])->assertSessionHasErrors('poster_url_file');
+        $this->assertDatabaseCount('animes',1);
+    }
+
     public function test_admin_catalog_workflow(): void
     {
         $this->actingAs($this->editor());

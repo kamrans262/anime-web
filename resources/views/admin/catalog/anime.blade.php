@@ -157,7 +157,8 @@ function clearGallery(){
 function selectPoster(item){
  if(busy||!rights.checked)return;
  const file=new File([item.blob],'anime-poster.'+item.ext,{type:item.blob.type}),transfer=new DataTransfer();transfer.items.add(file);
- fileInput.files=transfer.files;document.getElementById('poster_url').value='';
+ try{fileInput.files=transfer.files;if(fileInput.files.length!==1||fileInput.files[0].size!==item.blob.size)throw Error();}catch{status.textContent='Your browser could not attach the image. Download it and upload manually.';return;}
+ document.getElementById('poster_url').value='';
  selectedToken=item.token;
  if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(item.blob);preview.src=objectUrl;preview.hidden=false;
  const alt=document.getElementById('poster_alt');

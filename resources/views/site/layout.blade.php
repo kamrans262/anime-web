@@ -9,9 +9,9 @@
 <meta name="robots" content="{{ $noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' }}">
 <meta property="og:site_name" content="Donghua4All"><meta property="og:type" content="website">
 <meta property="og:title" content="{{ $meta['title'] }}"><meta property="og:description" content="{{ $meta['description'] }}"><meta property="og:url" content="{{ $meta['canonical'] }}">
-@if($meta['image'])<meta property="og:image" content="{{ $meta['image'] }}">@if(!empty($meta['image_alt']))<meta property="og:image:alt" content="{{ $meta['image_alt'] }}">@endif@endif
+@if($meta['image'])<meta property="og:image" content="{{ $meta['image'] }}">@if(!empty($meta['image_alt']))<meta property="og:image:alt" content="{{ $meta['image_alt'] }}">@endif @endif
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{ $meta['title'] }}"><meta name="twitter:description" content="{{ $meta['description'] }}">
-@if($meta['image'])<meta name="twitter:image" content="{{ $meta['image'] }}">@if(!empty($meta['image_alt']))<meta name="twitter:image:alt" content="{{ $meta['image_alt'] }}">@endif@endif
+@if($meta['image'])<meta name="twitter:image" content="{{ $meta['image'] }}">@if(!empty($meta['image_alt']))<meta name="twitter:image:alt" content="{{ $meta['image_alt'] }}">@endif @endif
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2"><meta name="theme-color" content="#141414">
 @foreach($schema as $node)
 <script type="application/ld+json">{!! json_encode(['@context'=>'https://schema.org']+$node, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE) !!}</script>
