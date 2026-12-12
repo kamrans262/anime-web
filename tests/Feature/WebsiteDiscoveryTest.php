@@ -93,6 +93,36 @@ HTML;
         $this->assertSame([['slug'=>'example-series','title'=>'Example Series','latest_candidate'=>2]],$catalog);
     }
 
+    public function test_short_cooldown_and_robots_minimum_are_enforced(): void
+    {
+        config(['importer.cooldown_min'=>5,'importer.cooldown_max'=>10,'importer.websites.donghuaworld.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andReturn($this->series());
+        $web=app(\App\Services\Importer\WebsiteDiscovery::class);
+        $web->series('donghuaworld','example-series');
+        $remaining=Cache::get('donghua-web-discovery-donghuaworld')-now()->timestamp;
+        $this->assertGreaterThanOrEqual(4,$remaining);
+        $this->assertLessThanOrEqual(10,$remaining);
+        $this->assertSame(25,RobotsPolicy::minimumDelay("User-agent: *\nCrawl-delay: 24.5\n",'/anime/'));
+        $this->expectException(\App\Services\Importer\WebsiteCooldown::class);
+        $web->series('donghuaworld','example-series');
+    }
+
+    public function test_rate_limit_retry_after_is_shared_by_all_website_jobs(): void
+    {
+        config(['importer.websites.donghuaworld.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://donghuaworld.com/anime/example-series/','text/html')->andThrow(new \App\Services\Importer\WebsiteHttpException(429,'300'));
+        $web=app(\App\Services\Importer\WebsiteDiscovery::class);
+        try { $web->series('donghuaworld','example-series'); $this->fail('Expected rate limit.'); }
+        catch(\App\Services\Importer\WebsiteHttpException $e) { $this->assertSame(429,$e->status); }
+        $this->assertGreaterThanOrEqual(299,Cache::get('donghua-web-discovery-donghuaworld')-now()->timestamp);
+        $this->expectException(\App\Services\Importer\WebsiteCooldown::class);
+        $web->series('donghuaworld','another-series');
+    }
+
     public function test_robots_policy_is_conservative(): void
     {
         $robots="User-agent: *\nDisallow: /wp-admin/\nDisallow: /anime/private*\nUser-agent: Donghua4All-Catalog\nDisallow: /anime/blocked$\n";

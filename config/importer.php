@@ -10,6 +10,8 @@ return [
         'messagingSenderId'=>env('FCM_WEB_SENDER_ID',''),
         'vapidKey'=>env('FCM_WEB_VAPID_KEY',''),
     ],
+    'cooldown_min'=>(int)env('IMPORTER_COOLDOWN_MIN',5),
+    'cooldown_max'=>(int)env('IMPORTER_COOLDOWN_MAX',10),
     'health_checks_enabled'=>env('IMPORTER_HEALTH_CHECKS_ENABLED',false),
     // Public factual-metadata browsing is available by default, subject to robots and access policy. Media reuse remains separate.
     'websites'=>[

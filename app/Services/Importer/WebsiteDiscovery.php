@@ -40,11 +40,39 @@ final class WebsiteDiscovery
         if(!$this->enabled($provider)) throw new RuntimeException('Website discovery is disabled.');
         $host=config('importer.websites.'.$provider.'.host');
         if(!is_string($host) || !str_starts_with($path,'/') || str_starts_with($path,'//')) throw new RuntimeException('Invalid website configuration.');
-        // One document request per minute per provider, globally, including failures.
-        if(!Cache::add('donghua-web-discovery-'.$provider,now()->timestamp+60,60)) throw new WebsiteCooldown('Website discovery cooldown active.');
-        $robots=Cache::remember('donghua-web-robots-'.$host,600,fn()=>$this->transport->document('https://'.$host.'/robots.txt','text/plain'));
-        if(!RobotsPolicy::allows($robots,$path)) throw new RuntimeException('Robots policy is unavailable or does not permit this path.');
-        return [$this->transport->document('https://'.$host.$path,'text/html'),$host];
+        // A provider-wide lock covers all workers and the entire network operation.
+        $key='donghua-web-discovery-'.$provider;
+        $lock=Cache::lock($key.'-lock',60);
+        if(!$lock->get()) throw new WebsiteCooldown('Website request already in progress.');
+        $delay=0;
+        try {
+            if(Cache::has($key)) throw new WebsiteCooldown('Website discovery cooldown active.');
+            $min=max(5,min(60,(int)config('importer.cooldown_min',5)));
+            $max=max($min,min(60,(int)config('importer.cooldown_max',10)));
+            $delay=random_int($min,$max);
+            $robotsKey='donghua-web-robots-'.$host;
+            $robots=Cache::get($robotsKey);
+            $freshRobots=$robots===null;
+            if($freshRobots) {
+                $robots=$this->transport->document('https://'.$host.'/robots.txt','text/plain');
+                Cache::put($robotsKey,$robots,600);
+            }
+            $required=RobotsPolicy::minimumDelay($robots,$path);
+            if($required===null) {
+                $delay=max($delay,60);
+                throw new RuntimeException('Robots policy is unavailable or does not permit this path.');
+            }
+            $delay=max($delay,$required);
+            // When robots specifies a crawl delay, also observe it after fetching robots.
+            if($freshRobots && $required>0) throw new WebsiteCooldown('Waiting after robots policy request.');
+            return [$this->transport->document('https://'.$host.$path,'text/html'),$host];
+        } catch(WebsiteHttpException $e) {
+            $delay=max($delay,$e->backoffSeconds());
+            throw $e;
+        } finally {
+            if($delay>0) Cache::put($key,now()->timestamp+$delay,$delay);
+            $lock->release();
+        }
     }
 
     public function browse(string $provider,int $page): array

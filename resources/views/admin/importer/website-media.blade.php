@@ -47,6 +47,6 @@
 @else
 <p class="help">Media discovery is disabled or there are no reviewed episode-page paths. Reinspect and confirm the series to save paths. A server operator must establish separate media discovery permission.</p>
 @endif
-<p class="help">One episode per scheduler run, subject to provider cooldown. Failures and repeated empty results stop the job. Nothing is published or attached to the public catalog automatically. Review and explicitly authorize the discovered sources in the existing import workflow.</p>
+<p class="help">The scheduler checks every five seconds, with one page request at a time per provider and a 5–10 second default cooldown. Source policies and backoff may require longer waits. Failures and repeated empty results stop the job. Nothing is published or attached to the public catalog automatically. Review and explicitly authorize the discovered sources in the existing import workflow.</p>
 </div></main>
 @endsection

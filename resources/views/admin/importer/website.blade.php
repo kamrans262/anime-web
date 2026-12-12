@@ -20,7 +20,7 @@
 @if(!$enabled)
 <p class="muted" style="margin-top:16px">Website browsing is disabled in server settings. Set IMPORTER_{{ strtoupper($provider) }}_WEB_AUTHORIZED=true to enable public listing discovery.</p>
 @else
-<p class="help">New requests respect the one-document-per-minute limit. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
+<p class="help">New requests use a 5–10 second default cooldown; source crawl limits and rate-limit responses can require longer waits. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
 <p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
 @if($notice)
 <p class="help">{{ $notice }}</p>

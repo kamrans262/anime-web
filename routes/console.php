@@ -20,7 +20,7 @@ Artisan::command('inspire', function () {
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-health')->everyFiveMinutes()->withoutOverlapping(5);
 
-\Illuminate\Support\Facades\Schedule::command('donghua:import-web-request')->everyMinute()->withoutOverlapping(5);
+\Illuminate\Support\Facades\Schedule::command('donghua:import-web-request')->everyFiveSeconds()->withoutOverlapping(5);
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-web-monitor')->everyTwoMinutes()->withoutOverlapping(5);
 
@@ -29,4 +29,4 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('donghua:import-push')->everyMinute()->withoutOverlapping(5);
 \Illuminate\Support\Facades\Schedule::command('donghua:import-push --prune')->daily()->withoutOverlapping(10);
 
-\Illuminate\Support\Facades\Schedule::command('donghua:import-web-media')->everyMinute()->withoutOverlapping(5);
+\Illuminate\Support\Facades\Schedule::command('donghua:import-web-media')->everyFiveSeconds()->withoutOverlapping(5);

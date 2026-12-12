@@ -40,7 +40,7 @@ class FeedTransport
             $addresses[]=$ip;
         }
         if(!$addresses) throw new RuntimeException('Feed hostname did not resolve.');
-        $body='';
+        $body='';$retryAfter=null;
         $curl=curl_init($url);
         if(!$curl) throw new RuntimeException('Feed transport unavailable.');
         try {
@@ -58,6 +58,11 @@ class FeedTransport
                 CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,
                 CURLOPT_HTTPHEADER=>['Accept: '.$accept],
                 CURLOPT_USERAGENT=>'Donghua4All-Catalog/1.0',
+                CURLOPT_HEADERFUNCTION=>function($handle,string $line)use(&$retryAfter){
+                    if(stripos($line,'HTTP/')===0) $retryAfter=null;
+                    if(stripos($line,'Retry-After:')===0) $retryAfter=trim(substr($line,12));
+                    return strlen($line);
+                },
                 CURLOPT_WRITEFUNCTION=>function($handle,string $chunk)use(&$body){
                     if(strlen($body)+strlen($chunk)>self::MAX_BYTES) return 0;
                     $body.=$chunk;
@@ -66,8 +71,9 @@ class FeedTransport
             ])) throw new RuntimeException('Feed security options unavailable.');
             $ok=curl_exec($curl);
             $status=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
-            if($ok===false || $status!==200 || !hash_equals($addresses[0],(string)curl_getinfo($curl,CURLINFO_PRIMARY_IP)))
+            if($ok===false || !hash_equals($addresses[0],(string)curl_getinfo($curl,CURLINFO_PRIMARY_IP)))
                 throw new RuntimeException('Feed fetch failed.');
+            if($status!==200) throw new WebsiteHttpException((int)$status,$retryAfter);
         } finally { curl_close($curl); }
         return $body;
     }

@@ -14,7 +14,7 @@ final class InteractiveDiscovery
     public function remaining(string $provider): int
     {
         $until=Cache::get('donghua-web-discovery-'.$provider);
-        return $until===null?0:($until===1?60:max(0,min(60,(int)$until-now()->timestamp)));
+        return $until===null?0:($until===1?60:max(0,(int)$until-now()->timestamp));
     }
 
     private function key(string $provider,string $kind,string $target): string
