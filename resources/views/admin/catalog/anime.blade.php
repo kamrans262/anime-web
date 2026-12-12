@@ -96,6 +96,8 @@ function merge(){
  }
  });
  if(!data.length)return 0;
+ addText(results,'strong','Observed metadata by source');
+ for(const d of all){const observed=['release_date','release_year','studio','network','duration_minutes','episode_count','genres'].filter(k=>d.fields[k]!==undefined).map(k=>(labels[k]||k.replaceAll('_',' '))+': '+d.fields[k]);addText(results,'p',d.provider+' · '+scopeOf(d)+' · '+observed.join(' · '));}
  let filled=0;const chosen={};const conflicts=[];
  for(const key of fields){
  const pool=scoped.has(key)?data:all;
@@ -120,12 +122,16 @@ function merge(){
  for(const c of conflicts){
  const label=addText(results,'label',labels[c.key]||c.key.replaceAll('_',' '));const select=document.createElement('select');
  c.ranked.forEach(g=>{const option=document.createElement('option');option.value=g.value;option.textContent=g.value+' — '+[...g.providers].join(', ');select.append(option)});
- select.onchange=()=>{assign(c.key,select.value);};label.append(select);
+ select.onchange=()=>{assign(c.key,select.value);chosen[c.key]=select.value;refreshDescription();};label.append(select);
  }
  }
  const themes=[...new Set(all.flatMap(d=>d.fields.plot_themes||[]))];
- const facts=[chosen.release_year?'First reported release: '+chosen.release_year+'.':'',chosen.genres?'Genres: '+chosen.genres+'.':'',chosen.studio?'Animation studio: '+chosen.studio+'.':'',chosen.network?'Network: '+chosen.network+'.':'',themes.length?'Story elements include '+themes.join(', ')+'.':''].filter(Boolean);
- if(facts.length){const desc=chosen.title+'. '+facts.join(' ');assign('description',desc);assign('seo_title',(chosen.title+' | Donghua4All').slice(0,70));assign('seo_description',desc.slice(0,160));filled++;}
+ const people=[...new Set(all.map(d=>d.fields.protagonist).filter(Boolean))],authors=[...new Set(all.map(d=>d.fields.novel_author).filter(Boolean))];
+ function refreshDescription(){
+ const facts=[chosen.release_year?'First reported release: '+chosen.release_year+'.':'',chosen.genres?'Genres: '+chosen.genres+'.':'',chosen.studio?'Animation studio: '+chosen.studio+'.':'',chosen.network?'Network: '+chosen.network+'.':'',people.length===1?'The story follows '+people[0]+'.':'',authors.length===1?'Based on a novel by '+authors[0]+'.':'',themes.length?'Story elements include '+themes.join(', ')+'.':''].filter(Boolean);
+ if(facts.length){const desc=chosen.title+'. '+facts.join(' ');assign('description',desc);assign('seo_title',(chosen.title+' | Donghua4All').slice(0,70));assign('seo_description',desc.slice(0,160));}
+ }
+ refreshDescription();filled++;
  if(data.some(d=>d.duplicates.length))addText(results,'p','Possible duplicate anime already exists in the library.');
  return filled;
 }

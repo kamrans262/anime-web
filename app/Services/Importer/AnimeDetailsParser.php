@@ -135,10 +135,16 @@ final class AnimeDetailsParser
         $themes=[];
         foreach(['cultivation'=>'cultivation','martial'=>'martial arts','ancient power'=>'ancient powers','novel'=>'novel adaptation','great thousand world'=>'Great Thousand World','spiritual realm'=>'spiritual realms'] as $needle=>$label)if(stripos($synopsis,$needle)!==false)$themes[]=$label;
         $fields['plot_themes']=$themes;
+        if(preg_match('/\b(?:following|follows)\s+([A-Z][a-z]{1,25}(?:\s+[A-Z][a-z]{1,25}){1,2})(?=[,.;]|\s+(?:who|as|on)\b)/',$synopsis,$person))
+            $fields['protagonist']=$person[1];
+        if(preg_match('/\b(?:adapting|adapted from)\s+([A-Z][a-z]{1,25}(?:\s+[A-Z][a-z]{1,25}){1,4})[’\']s novel\b/u',$synopsis,$author))
+            $fields['novel_author']=$author[1];
         $facts=[];
         if(isset($fields['release_year']))$facts[]='Release year: '.$fields['release_year'].'.';
         if(isset($fields['genres']))$facts[]='Genres: '.$fields['genres'].'.';
         if(isset($fields['studio']))$facts[]='Studio: '.$fields['studio'].'.';
+        if(isset($fields['protagonist']))$facts[]='The story centers on '.$fields['protagonist'].'.';
+        if(isset($fields['novel_author']))$facts[]='Based on a novel by '.$fields['novel_author'].'.';
         if($themes)$facts[]='Story elements include '.implode(', ',$themes).'.';
         if($facts)$fields['description']=$title.'. '.implode(' ',$facts);
         $poster=null;$candidates=[];
