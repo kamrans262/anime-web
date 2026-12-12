@@ -34,14 +34,21 @@ class CatalogController extends Controller
         ]);
         $season=isset($d['season_id'])?Season::with('anime')->findOrFail($d['season_id']):null;
         $publish=$d['action']==='publish';
-        [$changed,$unchanged,$skipped]=DB::transaction(function()use($d,$season,$publish){
+        [$changed,$unchanged,$skipped,$seasonsPublished]=DB::transaction(function()use($d,$season,$publish){
             $rows=Episode::whereIn('id',$d['episodes'])->when($season,fn($q)=>$q->where('season_id',$season->id))->orderBy('id')->lockForUpdate()->with(['season.anime','sources'])->get();
             if($rows->count()!==count($d['episodes']))throw ValidationException::withMessages(['episodes'=>'The selected episodes no longer match this list. Refresh and try again.']);
-            $changed=0;$unchanged=0;$skipped=0;
+            $changed=0;$unchanged=0;$skipped=0;$seasonsPublished=0;
             foreach($rows as $episode){
                 if($publish){
-                    if(!$episode->season->is_published||!$episode->season->anime->is_published||!$episode->sources->contains(fn($source)=>$source->rights_confirmed&&VideoProvider::normalize($source->source_url)!==null)){
+                    if(!$episode->season->anime->is_published||!$episode->sources->contains(fn($source)=>$source->rights_confirmed&&VideoProvider::normalize($source->source_url)!==null)){
                         $skipped++;continue;
+                    }
+                    $parent=Season::whereKey($episode->season_id)->lockForUpdate()->firstOrFail();
+                    if(!$parent->is_published){
+                        $description=trim($parent->description?:$episode->season->anime->description??'');
+                        if($description===''){$skipped++;continue;}
+                        $parent->update(['description'=>$description,'is_published'=>true]);
+                        $seasonsPublished++;
                     }
                     if($episode->is_published&&$episode->published_at){$unchanged++;continue;}
                     $episode->update(['is_published'=>true,'published_at'=>$episode->published_at??now()]);
@@ -51,10 +58,11 @@ class CatalogController extends Controller
                 }
                 $changed++;
             }
-            return [$changed,$unchanged,$skipped];
+            return [$changed,$unchanged,$skipped,$seasonsPublished];
         },3);
         $message=$changed.' episode(s) '.($publish?'published or scheduled':'unpublished').'. '.$unchanged.' already in the requested state.';
-        if($skipped)$message.=' '.$skipped.' skipped: publish the anime and season first and ensure at least one authorized supported video source.';
+        if($seasonsPublished)$message.=' '.$seasonsPublished.' required season(s) published.';
+        if($skipped)$message.=' '.$skipped.' skipped: publish the anime first, provide a season or anime synopsis, and ensure at least one authorized supported video source.';
         $params=['page'=>$d['page']??1];
         return ($season?redirect()->route('admin.season.show',[$season->anime,$season]+$params):redirect()->route('admin.episodes.index',$params))->with('success',$message);
     }
@@ -105,7 +113,7 @@ class CatalogController extends Controller
             $studio=trim($d['studio']??'');
             $d['studio_id']=$studio!=='' ? Studio::firstOrCreate(['name'=>$studio],['slug'=>$this->slug($studio,Studio::class)])->id : null;
             $ids=[];
-            foreach(array_unique(array_filter(array_map('trim',explode(',',$d['genres']??'')))) as $genre) {
+            foreach(\App\Services\Catalog\GenreNames::clean(explode(',',$d['genres']??'')) as $genre) {
                 if (mb_strlen($genre)>100) throw ValidationException::withMessages(['genres'=>'Each genre must be 100 characters or less.']);
                 $ids[]=Genre::firstOrCreate(['name'=>$genre],['slug'=>$this->slug($genre,Genre::class)])->id;
             }

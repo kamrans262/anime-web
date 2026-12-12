@@ -73,7 +73,7 @@ class PublicSiteController extends Controller
     public function anime(Request $r,string $slug)
     {
         $anime=$this->animeRecord($slug);
-        $seasons=$anime->seasons()->published()->with(['anime','latestPublishedEpisode'])->get();
+        $seasons=$anime->seasons()->published()->with(['anime','latestPublishedEpisode','episodes'=>fn($q)=>$q->published()->orderByDesc('number')->limit(25)])->get();
         $articles=Article::published()->where('anime_id',$anime->id)->with('anime')->latest('published_at')->limit(12)->get();
         $kinds=Article::published()->where('anime_id',$anime->id)->distinct()->pluck('kind');
         $related=Anime::published()->whereKeyNot($anime->id)->whereHas('genres',fn($q)=>$q->whereIn('genres.id',$anime->genres->modelKeys()))->limit(10)->get();

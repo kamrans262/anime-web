@@ -114,7 +114,7 @@ final class AnimeDetailsParser
         foreach($observed as $key=>$values)if(count($values)===1)$fields[$key]=reset($values);
         foreach($aliases as $alias) if(!isset($fields['original_title'])&&preg_match('/^[\p{Han}0-9\s·：:，、()（）-]{2,70}$/uD',$alias))$fields['original_title']=$alias;
         if($aliases)$fields['aliases']=mb_substr(implode(', ',array_values($aliases)),0,3000);
-        if($genres)$fields['genres']=mb_substr(implode(', ',array_values($genres)),0,1000);
+        if($genres)$fields['genres']=mb_substr(implode(', ',\App\Services\Catalog\GenreNames::clean(array_values($genres))),0,1000);
         if(isset($fields['format']))$fields['type']=$fields['format']==='Movie'?'movie':'series';
         $season=null;
         if(preg_match('/\bseason\s+([1-9]\d?)\b/i',$title,$m))$season=(int)$m[1];

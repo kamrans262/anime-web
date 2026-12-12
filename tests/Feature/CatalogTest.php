@@ -101,6 +101,31 @@ class CatalogTest extends TestCase
         $this->actingAs(User::factory()->create())->post(route('admin.episodes.bulk'),['action'=>'publish','episodes'=>[$draft->id]])->assertForbidden();
     }
 
+    public function test_bulk_publish_makes_imported_draft_season_visible_and_lists_episodes(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $season->update(['is_published'=>false,'description'=>null]);
+        $episode->update(['is_published'=>false,'published_at'=>null]);
+        $this->actingAs($this->editor());
+        $this->post(route('admin.episodes.bulk'),['action'=>'publish','episodes'=>[$episode->id]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertTrue($season->fresh()->is_published);
+        $this->assertSame($anime->description,$season->fresh()->description);
+        $this->assertTrue($episode->fresh()->is_published);
+        $this->get('/anime/'.$anime->slug)->assertOk()->assertSee('Episode 1')->assertSee('/season-1/episode-1',false);
+        $this->get('/anime/'.$anime->slug.'/season-1/episode-1')->assertOk();
+    }
+
+    public function test_local_poster_can_be_served_without_a_storage_symlink(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $bytes=base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('catalog/example-poster.webp',$bytes);
+        $this->get('/storage/catalog/example-poster.webp')->assertOk()->assertHeader('Content-Type','image/webp');
+        $this->get('/storage/catalog/missing.webp')->assertNotFound();
+        $this->get('/storage/catalog/private.php')->assertNotFound();
+        $this->assertSame(['Martial Arts','Sci-Fi','Romance'],\App\Services\Catalog\GenreNames::clean(['Martial Arts7.87','Martial Arts','Sci-Fi8.08','Romance8.00']));
+    }
+
     public function test_admin_catalog_workflow(): void
     {
         $this->actingAs($this->editor());
