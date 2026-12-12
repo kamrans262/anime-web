@@ -21,7 +21,7 @@ final class AnimeAutofillController extends Controller
         }
         if(!$provider) throw ValidationException::withMessages(['url'=>'Use a full series URL from one of the four enabled websites.']);
         try {
-            $data=Cache::remember('anime-autofill-v1-'.$provider.'-'.$slug,300,fn()=>$web->details($provider,$slug));
+            $data=Cache::remember('anime-autofill-v2-'.$provider.'-'.$slug,300,fn()=>$web->details($provider,$slug));
         } catch(WebsiteCooldown $e) {
             return response()->json(['message'=>'Website request slot is busy.','retry_in'=>max(5,$interactive->remaining($provider))],409);
         } catch(\RuntimeException $e) {

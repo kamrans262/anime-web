@@ -41,7 +41,18 @@ class CatalogController extends Controller
             'description'=>['nullable','string','max:20000',Rule::requiredIf($r->boolean('is_published'))],
             'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
             'release_year'=>['nullable','integer','min:1900','max:2100'],'studio'=>['nullable','string','max:180'],'genres'=>['nullable','string','max:1000'],
-            'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules()
+            'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules(),
+            'catalog_details'=>['nullable','array:scope,season_number,format,release_date,country,language,subtitles,network,duration_minutes,episode_count'],
+            'catalog_details.scope'=>['nullable',Rule::in(['series','season'])],
+            'catalog_details.season_number'=>['nullable','integer','between:1,999','required_if:catalog_details.scope,season'],
+            'catalog_details.format'=>['nullable','string','max:50'],
+            'catalog_details.release_date'=>['nullable','date_format:Y-m-d','after_or_equal:1900-01-01','before_or_equal:2100-12-31'],
+            'catalog_details.country'=>['nullable','string','max:100'],
+            'catalog_details.language'=>['nullable','string','max:100'],
+            'catalog_details.subtitles'=>['nullable','string','max:100'],
+            'catalog_details.network'=>['nullable','string','max:255'],
+            'catalog_details.duration_minutes'=>['nullable','integer','between:1,999'],
+            'catalog_details.episode_count'=>['nullable','integer','between:1,100000']
         ]);
         $d['poster_url']=Media::save($r,'poster_url'); $d['is_published']=$r->boolean('is_published');
         if ($d['is_published'] && !$d['poster_url']) throw ValidationException::withMessages(['poster_url'=>'Add a poster before publishing.']);

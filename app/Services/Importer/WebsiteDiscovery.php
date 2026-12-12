@@ -35,10 +35,10 @@ final class WebsiteDiscovery
         return (new MediaCandidateParser())->parse($html,$number);
     }
 
-    private function fetch(string $provider,string $path,bool $image=false): array
+    private function fetch(string $provider,string $path,bool $image=false,?string $imageHost=null): array
     {
         if(!$this->enabled($provider)) throw new RuntimeException('Website discovery is disabled.');
-        $host=config('importer.websites.'.$provider.'.host');
+        $host=$imageHost??config('importer.websites.'.$provider.'.host');
         if(!is_string($host) || !str_starts_with($path,'/') || str_starts_with($path,'//')) throw new RuntimeException('Invalid website configuration.');
         // A provider-wide lock covers all workers and the entire network operation.
         $key='donghua-web-discovery-'.$provider;
@@ -94,6 +94,11 @@ final class WebsiteDiscovery
 
     public function poster(string $provider,string $path): string
     {
+        if(str_starts_with($path,'https://')){
+            $p=parse_url($path);$host=$p['host']??'';
+            if($provider!=='donghua4k'||!in_array($host,['i0.wp.com','i1.wp.com','i2.wp.com','i3.wp.com'],true)||isset($p['user'])||isset($p['pass'])||isset($p['port'])||isset($p['fragment'])||!preg_match('~^/donghua4k\.net/[a-zA-Z0-9_./%\~-]+\.(?:jpg|jpeg|png|webp)$~iD',$p['path']??'')||str_contains(rawurldecode($p['path']),'..')||(isset($p['query'])&&!preg_match('/^resize=\d{1,4}(?:%2C|,)\d{1,4}$/iD',$p['query'])))throw new RuntimeException('Unsupported poster CDN.');
+            return $this->fetch($provider,$p['path'].(isset($p['query'])?'?'.$p['query']:''),true,$host)[0];
+        }
         if(!preg_match('~^/[a-zA-Z0-9_./%\~-]+\.(?:jpg|jpeg|png|webp)$~iD',$path)||str_contains(rawurldecode($path),'..')||str_starts_with($path,'//')) throw new RuntimeException('Unsupported poster path.');
         return $this->fetch($provider,$path,true)[0];
     }
