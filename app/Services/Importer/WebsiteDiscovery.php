@@ -44,7 +44,7 @@ final class WebsiteDiscovery
         $key='donghua-web-discovery-'.$provider;
         $lock=Cache::lock($key.'-lock',60);
         if(!$lock->get()) throw new WebsiteCooldown('Website request already in progress.');
-        $delay=0;
+        $delay=0;$reason=['kind'=>'normal','message'=>'Normal request spacing.'];
         try {
             if(Cache::has($key)) throw new WebsiteCooldown('Website discovery cooldown active.');
             $min=max(5,min(60,(int)config('importer.cooldown_min',5)));
@@ -60,17 +60,23 @@ final class WebsiteDiscovery
             $required=RobotsPolicy::minimumDelay($robots,$path);
             if($required===null) {
                 $delay=max($delay,60);
-                throw new RuntimeException('Robots policy is unavailable or does not permit this path.');
+                $reason=['kind'=>'policy','message'=>'Robots policy is unavailable or does not permit this path.'];
+                throw new RuntimeException($reason['message']);
             }
             $delay=max($delay,$required);
+            if($required>$max)$reason=['kind'=>'crawl_delay','message'=>'Source specifies a longer crawl delay.'];
             // When robots specifies a crawl delay, also observe it after fetching robots.
             if($freshRobots && $required>0) throw new WebsiteCooldown('Waiting after robots policy request.');
             return [$image?$this->transport->image('https://'.$host.$path):$this->transport->document('https://'.$host.$path,'text/html'),$host];
         } catch(WebsiteHttpException $e) {
             $delay=max($delay,$e->backoffSeconds());
+            $reason=['kind'=>'http','status'=>$e->status,'message'=>$e->getMessage()];
             throw $e;
         } finally {
-            if($delay>0) Cache::put($key,now()->timestamp+$delay,$delay);
+            if($delay>0){
+                Cache::put($key,now()->timestamp+$delay,$delay);
+                Cache::put($key.'-reason',$reason,$delay);
+            }
             $lock->release();
         }
     }

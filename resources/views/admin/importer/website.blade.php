@@ -20,7 +20,10 @@
 @if(!$enabled)
 <p class="muted" style="margin-top:16px">Website browsing is disabled in server settings. Set IMPORTER_{{ strtoupper($provider) }}_WEB_AUTHORIZED=true to enable public listing discovery.</p>
 @else
-<p class="help">New requests use a 5–10 second default cooldown; source crawl limits and rate-limit responses can require longer waits. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. Robots restrictions are checked on new requests.</p>
+<p class="help">New requests use a 5–10 second default cooldown; source crawl limits and rate-limit responses can require longer waits. Previously observed catalog pages are cached for 15 minutes and series results for five minutes. During extended source cooldowns, last observed results (up to 24 hours old) remain available. Robots restrictions are checked on new requests.</p>
+@if($cooldownInfo['blocked'])
+<div class="error"><strong>Source temporarily unavailable</strong><p>{{ $cooldownInfo['message'] }}</p><p>Cached results may still be reviewed. Other websites remain available.</p></div>
+@endif
 <p id="discovery-cooldown" class="muted" role="status" aria-live="off"></p>
 @if($notice)
 <p class="help">{{ $notice }}</p>
@@ -38,7 +41,7 @@
 </form>
 <noscript><p><a href="{{ route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]) }}">Refresh request status</a></p></noscript>
 </div>
-@elseif($job && $job->status==='failed' && request()->query('request')===$job->request_key)
+@elseif($job && $job->status==='failed')
 <div class="error">{{ $job->message }}</div>
 @elseif($job && $job->status==='completed' && request()->query('request')===$job->request_key)
 <div class="success">Request completed. Review the results below.</div>
@@ -67,7 +70,7 @@
 </div>
 @if($titles)
 <div class="card" style="margin-bottom:18px">
-<div class="toolbar"><div><h2>Catalog candidates · {{ count($titles) }}</h2><small class="muted">Page {{ $page }} · Observed {{ \Illuminate\Support\Carbon::createFromTimestamp($catalogObserved)->diffForHumans() }}</small></div></div>
+<div class="toolbar"><div><h2>Catalog candidates · {{ count($titles) }}</h2><small class="muted">Page {{ $page }} @if($catalogStale) · Cached fallback (not a fresh scan) @endif · Observed {{ \Illuminate\Support\Carbon::createFromTimestamp($catalogObserved)->diffForHumans() }}</small></div></div>
 <div class="field"><label for="discovery-search">Search this catalog page</label><input id="discovery-search" type="search" placeholder="Find an anime" autocomplete="off"></div>
 <p class="muted" id="discovery-filter-empty" hidden>No titles match your search.</p>
 @foreach($titles as $title)
@@ -85,7 +88,7 @@
 @csrf
 <input type="hidden" name="token" value="{{ $token }}">
 <h2>{{ $series['title'] }}</h2>
-<p class="help">Episode listing observed {{ \Illuminate\Support\Carbon::createFromTimestamp($seriesObserved)->diffForHumans() }}. Cached results are factual candidates, not verified releases.</p>
+<p class="help">@if($seriesStale) Cached fallback — not a fresh scan. @endif Episode listing observed {{ \Illuminate\Support\Carbon::createFromTimestamp($seriesObserved)->diffForHumans() }}. Cached results are factual candidates, not verified releases.</p>
 @if(isset($series['source_season']))
 <p class="help">Rendered source season: {{ $series['source_season'] }}. Only this visible season was inspected; numbered buttons are not proof of release or playback availability.</p>
 @endif
@@ -121,13 +124,15 @@
     const provider={{ \Illuminate\Support\Js::from($provider) }};
     const enabled={{ \Illuminate\Support\Js::from($enabled) }};
     let remaining={{ (int)$cooldown }};
+    let blocked={{ \Illuminate\Support\Js::from($cooldownInfo['blocked']) }};
+    function duration(n){const m=Math.floor(n/60),s=n%60;return m?m+' min '+s+' sec':s+' sec';}
     const pending={{ \Illuminate\Support\Js::from($enabled && $job && $job->status==='pending') }};
     const cooldown=document.getElementById('discovery-cooldown');
     const message=document.getElementById('discovery-job-message');
     let deadline=Date.now()+remaining*1000;
     function tick(){
         remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-        if(cooldown) cooldown.textContent=remaining?'Next new website request available in '+remaining+' seconds. Cached results remain available.':'Website request slot available (subject to other jobs).';
+        if(cooldown) cooldown.textContent=remaining?(blocked?'Source requests paused for ':'Next request in ')+duration(remaining)+'. Cached results remain available.':'Website request slot available (subject to other jobs).';
         if(message) message.textContent=remaining?'Queued — waiting for the provider cooldown ('+remaining+' seconds).':'Queued — waiting for the next scheduler run.';
     }
     if(enabled){tick();setInterval(tick,1000);}
@@ -164,6 +169,7 @@
             if(!response.ok) throw new Error('Request status unavailable');
             const result=await response.json();
             if(result.status!=='pending'){location.replace(resultUrl);return;}
+            blocked=!!result.reason?.blocked;
             deadline=Date.now()+Math.max(0,result.cooldown)*1000;
             tick();
         }catch(e){if(message)message.textContent='Status connection interrupted. Retrying automatically.';}

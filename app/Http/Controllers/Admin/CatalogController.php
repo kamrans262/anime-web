@@ -43,7 +43,7 @@ class CatalogController extends Controller
             'release_year'=>['nullable','integer','min:1900','max:2100'],'studio'=>['nullable','string','max:180'],'genres'=>['nullable','string','max:1000'],
             'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules(),
             'poster_token'=>['nullable','string','size:48','alpha_num'],
-            'poster_reuse_confirmed'=>['nullable','accepted'],
+            'poster_reuse_confirmed'=>['sometimes','accepted'],
             'catalog_details'=>['nullable','array:scope,season_number,format,release_date,country,language,subtitles,network,duration_minutes,episode_count,poster_alt'],
             'catalog_details.poster_alt'=>['nullable','string','max:200'],
             'catalog_details.scope'=>['nullable',Rule::in(['series','season'])],

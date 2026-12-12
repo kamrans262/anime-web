@@ -17,6 +17,31 @@ final class InteractiveDiscovery
         return $until===null?0:($until===1?60:max(0,(int)$until-now()->timestamp));
     }
 
+    public function cooldownInfo(string $provider): array
+    {
+        $remaining=$this->remaining($provider);
+        $reason=$remaining?Cache::get('donghua-web-discovery-'.$provider.'-reason'):null;
+        if(!is_array($reason))$reason=['kind'=>$remaining>60?'unknown':'normal','message'=>$remaining>60?'An earlier extended source cooldown is active; the original response was not recorded.':'Normal request spacing.'];
+        return $reason+['remaining'=>$remaining,'blocked'=>$remaining>0&&($remaining>60||in_array($reason['kind'],['http','policy'],true))];
+    }
+
+    public function blockedMessage(string $provider): ?string
+    {
+        $info=$this->cooldownInfo($provider);
+        if(!$info['blocked'])return null;
+        return $info['message'].' New requests are paused until the source is available. Use cached results or select another website.';
+    }
+
+    public function settleBlocked(int $userId,string $provider): void
+    {
+        $job=$this->current($userId,$provider);
+        if(!$job||$job->status!=='pending')return;
+        if($this->cached($provider,$job->kind,$job->target)!==null){
+            $this->finish($job,'completed',null);return;
+        }
+        if($message=$this->blockedMessage($provider))$this->finish($job,'failed',$message);
+    }
+
     private function key(string $provider,string $kind,string $target): string
     {
         return 'donghua-interactive-v1-'.hash('sha256',$provider.'|'.$kind.'|'.$target);
@@ -26,7 +51,12 @@ final class InteractiveDiscovery
     {
         if(!$this->web->enabled($provider)) return null;
         $data=Cache::get($this->key($provider,$kind,$target));
-        return is_array($data)?$data:null;
+        if(is_array($data))return $data;
+        if($this->blockedMessage($provider)!==null){
+            $old=Cache::get($this->key($provider,$kind,$target).'-last');
+            if(is_array($old))return $old+['stale'=>true];
+        }
+        return null;
     }
 
     public function load(string $provider,string $kind,string $target): array
@@ -46,6 +76,7 @@ final class InteractiveDiscovery
         }
         $result=['data'=>$data,'observed_at'=>now()->timestamp];
         Cache::put($this->key($provider,$kind,$target),$result,now()->addMinutes($kind==='browse'?15:5));
+        Cache::put($this->key($provider,$kind,$target).'-last',$result,now()->addDay());
         return $result;
     }
 
@@ -95,8 +126,14 @@ final class InteractiveDiscovery
                 if(!$user||!$user->isAdmin()||!$user->canAccessAdmin()||!$this->web->enabled($job->provider)) {
                     $this->finish($job,'failed','Administrator access or website permission is unavailable.'); return 'disabled';
                 }
+                if($this->cached($job->provider,$job->kind,$job->target)===null && ($message=$this->blockedMessage($job->provider))){
+                    $this->finish($job,'failed',$message);continue;
+                }
                 try { $this->load($job->provider,$job->kind,$job->target); }
-                catch(WebsiteCooldown $e) { continue; }
+                catch(WebsiteCooldown $e) { if($message=$this->blockedMessage($job->provider))$this->finish($job,'failed',$message);continue; }
+                catch(WebsiteHttpException $e){
+                    $this->finish($job,'failed',$this->blockedMessage($job->provider)??$e->getMessage());continue;
+                }
                 catch(\Throwable $e) {
                     $this->finish($job,'failed','Website request or parsing failed. Your previous catalog is retained.'); return 'failed';
                 }

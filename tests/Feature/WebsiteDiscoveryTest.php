@@ -288,6 +288,28 @@ HTML;
         (new \App\Services\Importer\MediaCandidateParser())->parse('<html><h1>Example Series Episode 2</h1><iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe></html>',1);
     }
 
+    public function test_extended_backoff_finishes_pending_request_and_preserves_cached_results(): void
+    {
+        $this->actingAs($this->admin());
+        config(['importer.websites.animexin.authorized'=>true]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /wp-admin/");
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/example-series/','text/html')->andReturn($this->series());
+        $params=['provider'=>'animexin','slug'=>'example-series'];
+        $this->post(route('admin.importer.website.series'),$params)->assertOk();
+        $this->travel(301)->seconds();
+        $other=['provider'=>'animexin','slug'=>'another-series'];
+        $transport->shouldReceive('document')->once()->with('https://animexin.dev/another-series/','text/html')->andThrow(new \App\Services\Importer\WebsiteHttpException(403));
+        $this->post(route('admin.importer.website.series'),$other)->assertRedirect();
+        $this->post(route('admin.importer.website.series'),$other)->assertRedirect()->assertSessionHasErrors('website');
+        $this->post(route('admin.importer.website.series'),$params)->assertOk()->assertSee('Cached fallback')->assertSee('HTTP 403')->assertSee('2 conservative number candidates');
+        $interactive=app(\App\Services\Importer\InteractiveDiscovery::class);
+        $this->assertFalse($interactive->cooldownInfo('donghuaworld')['blocked']);
+        $job=$interactive->request(auth()->id(),'animexin','series','another-series');
+        $this->getJson(route('admin.importer.website.request-status',['provider'=>'animexin','request'=>$job->request_key]))->assertOk()->assertJsonPath('status','failed')->assertJsonPath('reason.status',403);
+        $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'failed']);
+    }
+
     public function test_cooldown_queues_inspection_preserves_catalog_and_reuses_cached_results(): void
     {
         $this->actingAs($this->admin());

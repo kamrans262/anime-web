@@ -21,6 +21,7 @@ class WebsiteDiscoveryController extends Controller
         $page=(int)$r->session()->get('website_discovery_page_'.$provider,1);
         $page=max(1,min(100,$page));
         $cached=$enabled?$interactive->cached($provider,'browse',(string)$page):null;
+        $interactive->settleBlocked($r->user()->id,$provider);
         $job=$interactive->current($r->user()->id,$provider);
         $series=$enabled&&$result!==null?$result['data']:null;
         $token=null;$comparison=[];$sourceSeason=1;
@@ -35,7 +36,7 @@ class WebsiteDiscoveryController extends Controller
         return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>$enabled,
             'titles'=>$cached['data']??[],'catalogObserved'=>$cached['observed_at']??null,'seriesObserved'=>$result['observed_at']??null,
             'series'=>$series,'token'=>$token,'page'=>$page,'slug'=>$slug,'comparison'=>collect($comparison)->keyBy('number')->all(),
-            'sourceSeason'=>$sourceSeason,'job'=>$job,'cooldown'=>$interactive->remaining($provider),'notice'=>$notice]);
+            'sourceSeason'=>$sourceSeason,'job'=>$job,'cooldown'=>$interactive->remaining($provider),'cooldownInfo'=>$interactive->cooldownInfo($provider),'catalogStale'=>$cached['stale']??false,'seriesStale'=>$result['stale']??false,'notice'=>$notice]);
     }
 
     public function index(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive,WebsiteMonitor $monitor)
@@ -57,6 +58,10 @@ class WebsiteDiscoveryController extends Controller
 
     private function enqueue(Request $r,InteractiveDiscovery $interactive,string $provider,string $kind,string $target)
     {
+        if($message=$interactive->blockedMessage($provider)){
+            $interactive->settleBlocked($r->user()->id,$provider);
+            return redirect()->route('admin.importer.website',['provider'=>$provider]+($kind==='series'?['slug'=>$target]:[]))->withErrors(['website'=>$message]);
+        }
         $job=$interactive->request($r->user()->id,$provider,$kind,$target);
         $redirect=redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]);
         if($job->kind!==$kind || $job->target!==$target) $redirect->with('notice','An earlier request is still queued. Finish or cancel it before selecting another title.');
@@ -111,9 +116,10 @@ class WebsiteDiscoveryController extends Controller
     public function status(Request $r,InteractiveDiscovery $interactive,WebsiteDiscovery $web)
     {
         $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'request'=>['required','string','size:32','alpha_num']]);
+        $interactive->settleBlocked($r->user()->id,$d['provider']);
         $job=$interactive->current($r->user()->id,$d['provider']);
         abort_unless($job&&$job->request_key===$d['request'],404);
-        return response()->json(['status'=>$web->enabled($d['provider'])?$job->status:'disabled','cooldown'=>$interactive->remaining($d['provider'])]);
+        return response()->json(['status'=>$web->enabled($d['provider'])?$job->status:'disabled','cooldown'=>$interactive->remaining($d['provider']),'reason'=>$interactive->cooldownInfo($d['provider']),'message'=>$job->message]);
     }
 
     public function cancel(Request $r,InteractiveDiscovery $interactive)
