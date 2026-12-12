@@ -114,7 +114,8 @@ class PublicSiteController extends Controller
         $nearby->each(fn($x)=>$x->setRelation('season',$record));
         $title=$anime->title.' Season '.$record->number.' Episode '.$e->number;
         $canonical=Url::episode($e);
-        $description=$e->description ?: $title.($e->title?' — '.$e->title:'').'. Released '. $e->published_at->toDateString().'. Browse the season and available video sources.';
+        $context=$anime->genres->pluck('name')->take(3)->implode(', ');
+        $description=$e->description ?: $title.($e->title?' — '.$e->title:'').'.'.($context?' '.$context.' donghua.':'').' Browse the season and available video sources.';
         $schema=[['@type'=>'TVEpisode','name'=>$e->title ?: $title,'episodeNumber'=>$e->number,'url'=>$canonical,'partOfSeason'=>['@type'=>'TVSeason','seasonNumber'=>$record->number,'url'=>Url::season($record)],'partOfSeries'=>['@type'=>'TVSeries','name'=>$anime->title,'url'=>Url::anime($anime)]]];
         $primary=$sources->first();
         if($e->thumbnail_url && $primary['uploaded_on']){

@@ -83,6 +83,18 @@ class PublicSeoTest extends TestCase
         $this->getJson('/api/v1/articles/'.$article->id)->assertNotFound();
     }
 
+    public function test_episode_reuses_current_anime_and_season_metadata(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $anime->update(['original_title'=>'示例动画','aliases'=>'Example Alternative','release_year'=>2025,'catalog_details'=>['scope'=>'series','network'=>'Example Network','format'=>'3D','country'=>'China']]);
+        $episode->update(['description'=>null]);
+        $url='/anime/example-donghua/season-1/episode-7';
+        $this->get($url)->assertOk()->assertSee('Original season synopsis.')->assertSee('Example Network')->assertSee('示例动画')->assertSee('Example Alternative')->assertSee('Cultivation')->assertSee('Published')->assertSee('https://example.com/poster.webp',false);
+        $anime->update(['aliases'=>'Updated alternative','catalog_details'=>['scope'=>'series','network'=>'Updated Network']]);
+        $season->update(['description'=>null]);
+        $this->get($url)->assertOk()->assertSee('Original series synopsis.')->assertSee('Updated Network')->assertSee('Updated alternative')->assertDontSee('Example Network');
+    }
+
     public function test_video_schema_requires_verified_metadata(): void
     {
         [,$season,$episode]=$this->catalog();

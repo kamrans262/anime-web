@@ -15,7 +15,27 @@
 <p class="card-sub content-pad">{{ $sources->count() }} video {{ $sources->count()===1?'server':'servers' }}. If playback is unavailable or slow, choose another server when available.</p>
 <div class="watch-controls">@if($prev)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($prev) }}">← Previous</a>@endif<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::season($season) }}">All Episodes</a>@if($next)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($next) }}">Next →</a>@endif</div>
 @if(auth()->user()?->isMemberActive())<div class="member-panel"><form class="member-inline" method="post" action="{{ route('member.history',$episode->id) }}">@csrf<input type="hidden" name="position_seconds" value="0"><input type="hidden" name="completed" value="1"><button class="btn secondary">✓ Mark as Watched</button><a class="small-link" href="{{ route('member.library',['kind'=>'history']) }}">Watch History</a></form><p class="card-sub">Embedded players may not expose playback progress. Mark the episode after watching.</p></div>@else<div class="member-panel"><a class="small-link" href="{{ route('member.login') }}">Sign in to save watch history</a></div>@endif
-<div class="content-pad"><p class="card-sub">Released {{ $episode->published_at->format('M j, Y') }} · {{ $season->title }} · Subtitle language: {{ strtoupper($sources->first()['language']) }}</p>@if($episode->title)<h2>{{ $episode->title }}</h2>@endif @if($episode->description)<p class="copy">{{ $episode->description }}</p>@endif <p><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">About {{ $anime->title }}</a></p></div></section>
+<div class="content-pad"><p class="card-sub">Published {{ $episode->published_at->format('M j, Y') }} · {{ $season->title }} · Subtitle language: {{ strtoupper($sources->first()['language']) }}</p>@if($episode->title)<h2>{{ $episode->title }}</h2>@endif @if($episode->description)<p class="copy">{{ $episode->description }}</p>@endif <p><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">About {{ $anime->title }}</a></p></div></section>
 @include('site.advertisement',['placement'=>'episode_below_player'])
+<section class="panel"><div class="section-head"><h2>About {{ $anime->title }}</h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">Series details</a></div>
+<div class="detail-hero">
+@include('site.poster',['title'=>$anime->title,'image'=>$season->poster_url ?: $anime->poster_url,'label'=>null,'play'=>false])
+<div>
+@if($anime->original_title)<p class="card-sub">{{ $anime->original_title }}</p>@endif
+@if($anime->aliases)<p class="card-sub">Also known as: {{ $anime->aliases }}</p>@endif
+@if($season->description || $anime->description)<p class="copy">{{ $season->description ?: $anime->description }}</p>@endif
+@php($details=$anime->catalog_details ?? [])
+<div class="meta">
+<span><b>Status:</b> {{ ucfirst($season->status) }}</span>
+<span><b>Type:</b> {{ ucfirst($anime->type) }}</span>
+@if($anime->release_year && (($details['scope']??'series')==='series' || (int)($details['season_number']??0)===$season->number))<span><b>Year:</b> {{ $anime->release_year }}</span>@endif
+@if($anime->studio)<span><b>Studio:</b> {{ $anime->studio->name }}</span>@endif
+@foreach(['network'=>'Network / producer','country'=>'Country','format'=>'Format','language'=>'Language'] as $key=>$label)
+@if(filled($details[$key]??null))<span><b>{{ $label }}:</b> {{ $details[$key] }}</span>@endif
+@endforeach
+@if(($details['scope']??null)==='season' && (int)($details['season_number']??0)===$season->number && !empty($details['duration_minutes']))<span><b>Season duration:</b> {{ $details['duration_minutes'] }} min</span>@endif
+@if($anime->genres->isNotEmpty())<span><b>Genres:</b> @foreach($anime->genres as $g)<a href="{{ route('public.genre',['genre'=>$g->slug],false) }}">{{ $g->name }}</a>@if(!$loop->last), @endif @endforeach</span>@endif
+</div>
+</div></div></section>
 <section class="panel"><div class="section-head"><h2>Nearby Episodes</h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::season($season) }}">All Episodes</a></div><div class="episode-list">@foreach($nearby as $item)<a class="page-btn {{ $item->id===$episode->id?'active':'' }}" @if($item->id===$episode->id) aria-current="page" @endif href="{{ \App\Services\Catalog\PublicUrls::episode($item) }}">Episode {{ $item->number }}</a>@endforeach</div></section>
 @endsection
