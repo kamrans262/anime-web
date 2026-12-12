@@ -13,7 +13,7 @@ final class AnimeAutofillController extends Controller
 {
     public function details(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive)
     {
-        $d=$r->validate(['url'=>['required','string','max:220'],'expected_title'=>['nullable','string','max:200']]);
+        $d=$r->validate(['url'=>['required','string','max:220'],'expected_title'=>['nullable','string','max:200'],'explicit'=>['nullable','boolean']]);
         $provider=null;$slug=null;
         foreach(config('importer.websites',[]) as $id=>$site) {
             if(!$web->enabled($id)) continue;
@@ -35,7 +35,7 @@ final class AnimeAutofillController extends Controller
             Cache::put('anime-autofill-poster-'.$r->user()->id.'-'.$token,['provider'=>$provider,'path'=>$data['poster_path']],now()->addMinutes(15));
         }
         $matches=[];
-        if(empty($d['expected_title'])) foreach(DB::table('import_website_candidates')->where('provider','!=',$provider)->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->limit(20)->get()->groupBy('provider') as $id=>$rows) {
+        if(empty($d['expected_title']) && !$r->boolean('explicit')) foreach(DB::table('import_website_candidates')->where('provider','!=',$provider)->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->limit(20)->get()->groupBy('provider') as $id=>$rows) {
             if($rows->count()!==1||!$web->enabled($id)) continue;
             $site=config('importer.websites.'.$id);$candidate=$rows->first();
             $matches[]=['provider'=>$id,'url'=>'https://'.$site['host'].$site['series_prefix'].$candidate->slug.$site['series_suffix']];

@@ -14,7 +14,7 @@ class AnimeAutofillTest extends TestCase
     {
         $user=User::factory()->create();$user->forceFill(['role'=>'editor'])->save();
         $this->actingAs($user);
-        $this->get(route('admin.anime.create'))->assertOk()->assertSee('Fetch Details');
+        $this->get(route('admin.anime.create'))->assertOk()->assertSee('Fetch Details')->assertSee('Anime series URLs (one per line, up to four)');
         $transport=$this->mock(FeedTransport::class);
         $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /admin/");
         $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/anime/example','text/html')->andReturn('<meta property="og:image" content="https://chineseanimetv.com/images/poster.png"><h1>Example Series</h1><p>Release year: 2025</p><p>Genres: Action, Fantasy</p><p>Status: Ongoing</p><p>Original plot text not licensed.</p>');
@@ -27,6 +27,17 @@ class AnimeAutofillTest extends TestCase
         $this->postJson(route('admin.anime.autofill.poster'),['token'=>$token,'image_authorized'=>true])->assertOk()->assertHeader('Content-Type','image/png');
         $this->assertDatabaseCount('animes',0);
     }
+    public function test_explicit_source_fetch_does_not_substitute_saved_matches(): void
+    {
+        $user=User::factory()->create();$user->forceFill(['role'=>'editor'])->save();
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\DB::table('import_website_candidates')->insert(['provider'=>'donghuaworld','slug'=>'example','title'=>'Example Series','seen_at'=>now()]);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /admin/");
+        $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/anime/example','text/html')->andReturn('<h1>Example Series</h1><p>Studio: Example Studio</p>');
+        $this->postJson(route('admin.anime.autofill'),['url'=>'https://chineseanimetv.com/anime/example','explicit'=>true])->assertOk()->assertJsonPath('fields.studio','Example Studio')->assertJsonCount(0,'matches');
+    }
+
     public function test_unlisted_url_is_not_fetched(): void
     {
         $user=User::factory()->create();$user->forceFill(['role'=>'editor'])->save();
