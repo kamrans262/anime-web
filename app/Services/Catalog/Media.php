@@ -32,11 +32,18 @@ final class Media
     private static function imageInfo(string|false $path): ?array
     {
         if(!$path||!is_file($path))return null;
-        $info=@getimagesize($path);
+        $bytes=@file_get_contents($path,false,null,0,5242881);
+        return is_string($bytes)?self::inspectBytes($bytes):null;
+    }
+
+    public static function inspectBytes(string $bytes): ?array
+    {
+        if(strlen($bytes)>5242880)return null;
+        $info=@getimagesizefromstring($bytes);
         if(!$info||$info[0]<1||$info[1]<1||$info[0]>6000||$info[1]>6000)return null;
         $ext=match($info[2]){IMAGETYPE_JPEG=>'jpg',IMAGETYPE_PNG=>'png',IMAGETYPE_WEBP=>'webp',default=>null};
         if(!$ext)return null;
-        $head=@file_get_contents($path,false,null,0,12);
+        $head=substr($bytes,0,12);
         if(!is_string($head))return null;
         $valid=match($ext){
             'jpg'=>str_starts_with($head,"\xFF\xD8\xFF"),
@@ -60,6 +67,16 @@ final class Media
         if (!$path) throw ValidationException::withMessages([$field=>'Image upload failed. Try again.']);
         return '/storage/'.$path;
     }
+    public static function savePosterBytes(string $bytes,string $name): string
+    {
+        $info=self::inspectBytes($bytes);
+        if(!$info)throw ValidationException::withMessages(['poster_url'=>'Downloaded poster is invalid. Fetch the poster again.']);
+        $stem=Str::limit(Str::slug($name) ?: 'donghua-poster',100,'');
+        $path='catalog/'.$stem.'-'.Str::lower(Str::random(16)).'.'.$info['extension'];
+        if(!Storage::disk('public')->put($path,$bytes))throw ValidationException::withMessages(['poster_url'=>'Image storage failed. Check server storage permissions.']);
+        return '/storage/'.$path;
+    }
+
     public static function publicUrl(?string $path): ?string
     {
         return $path && str_starts_with($path,'/storage/') ? PublicUrls::absolute($path) : $path;

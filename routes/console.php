@@ -30,3 +30,5 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('donghua:import-push --prune')->daily()->withoutOverlapping(10);
 
 \Illuminate\Support\Facades\Schedule::command('donghua:import-web-media')->everyFiveSeconds()->withoutOverlapping(5);
+
+\Illuminate\Support\Facades\Schedule::call(fn()=>\App\Services\Catalog\PreparedPoster::prune())->name('donghua:prune-prepared-posters')->everyThirtyMinutes()->withoutOverlapping(5);

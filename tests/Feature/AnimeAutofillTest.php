@@ -12,6 +12,7 @@ class AnimeAutofillTest extends TestCase
     use RefreshDatabase;
     public function test_autofill_returns_facts_and_downloads_poster_only_after_confirmation(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('local');\Illuminate\Support\Facades\Storage::fake('public');
         $user=User::factory()->create();$user->forceFill(['role'=>'editor'])->save();
         $this->actingAs($user);
         $this->get(route('admin.anime.create'))->assertOk()->assertSee('Fetch Details')->assertSee('Anime series URLs (one per line, up to four)');
@@ -26,6 +27,14 @@ class AnimeAutofillTest extends TestCase
         $transport->shouldReceive('image')->once()->with('https://chineseanimetv.com/images/poster.png')->andReturn($png);
         $this->postJson(route('admin.anime.autofill.poster'),['token'=>$token,'image_authorized'=>true])->assertOk()->assertHeader('Content-Type','image/png');
         $this->assertDatabaseCount('animes',0);
+        $data=['title'=>'Example Series','type'=>'series','status'=>'ongoing','description'=>'Original factual description.','is_published'=>1,'poster_token'=>$token,'poster_reuse_confirmed'=>1];
+        $other=User::factory()->create();$other->forceFill(['role'=>'editor'])->save();
+        $this->actingAs($other)->post(route('admin.anime.store'),$data)->assertSessionHasErrors('poster_token');
+        $this->actingAs($user)->post(route('admin.anime.store'),$data)->assertSessionHasNoErrors()->assertRedirect();
+        $anime=\App\Models\Anime::firstOrFail();
+        $this->assertTrue($anime->is_published);
+        $this->assertSame($png,\Illuminate\Support\Facades\Storage::disk('public')->get(substr($anime->poster_url,9)));
+        \Illuminate\Support\Facades\Storage::disk('local')->assertMissing('prepared-posters/'.$user->id.'-'.$token.'.bin');
     }
     public function test_explicit_source_fetch_does_not_substitute_saved_matches(): void
     {

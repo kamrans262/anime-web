@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Anime;
+use App\Services\Catalog\{Media,PreparedPoster};
 use App\Services\Importer\{WebsiteDiscovery,WebsiteCooldown,InteractiveDiscovery};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Cache,DB};
@@ -53,11 +54,12 @@ final class AnimeAutofillController extends Controller
         try {$bytes=$web->poster($saved['provider'],$saved['path']);}
         catch(WebsiteCooldown $e) {return response()->json(['message'=>'Waiting for source cooldown.','retry_in'=>max(5,$interactive->remaining($saved['provider']))],409);}
         catch(\RuntimeException $e) {return response()->json(['message'=>'Poster download unavailable. Upload an authorized image manually.'],422);}
-        $info=@getimagesizefromstring($bytes);
-        $types=[IMAGETYPE_JPEG=>'image/jpeg',IMAGETYPE_PNG=>'image/png',IMAGETYPE_WEBP=>'image/webp'];
-        if(!$info||!isset($types[$info[2]])||strlen($bytes)>5242880||$info[0]<1||$info[1]<1||$info[0]>6000||$info[1]>6000) return response()->json(['message'=>'Unsupported poster format or size.'],422);
-        // Temporary binary response; the existing validated upload saves only on Save Anime.
+        $info=Media::inspectBytes($bytes);
+        if(!$info)return response()->json(['message'=>'Unsupported poster format or size.'],422);
+        $types=['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp'];
+        PreparedPoster::prepare($r->user()->id,$d['token'],$bytes);
+        // Browser receives a preview; the verified private copy is used directly on save.
         Cache::forget($key);
-        return response($bytes,200,['Content-Type'=>$types[$info[2]],'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff','Content-Disposition'=>'attachment']);
+        return response($bytes,200,['Content-Type'=>$types[$info['extension']],'Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff','Content-Disposition'=>'attachment']);
     }
 }

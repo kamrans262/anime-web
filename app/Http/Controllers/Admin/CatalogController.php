@@ -3,7 +3,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\{Anime,Season,Episode,Genre,Studio};
-use App\Services\Catalog\{Media,VideoProvider};
+use App\Services\Catalog\{Media,PreparedPoster,VideoProvider};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -42,6 +42,8 @@ class CatalogController extends Controller
             'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
             'release_year'=>['nullable','integer','min:1900','max:2100'],'studio'=>['nullable','string','max:180'],'genres'=>['nullable','string','max:1000'],
             'is_published'=>['nullable','boolean'],...Media::rules('poster_url'),...$this->seoRules(),
+            'poster_token'=>['nullable','string','size:48','alpha_num'],
+            'poster_reuse_confirmed'=>['nullable','accepted'],
             'catalog_details'=>['nullable','array:scope,season_number,format,release_date,country,language,subtitles,network,duration_minutes,episode_count,poster_alt'],
             'catalog_details.poster_alt'=>['nullable','string','max:200'],
             'catalog_details.scope'=>['nullable',Rule::in(['series','season'])],
@@ -55,7 +57,13 @@ class CatalogController extends Controller
             'catalog_details.duration_minutes'=>['nullable','integer','between:1,999'],
             'catalog_details.episode_count'=>['nullable','integer','between:1,100000']
         ]);
-        $d['poster_url']=Media::save($r,'poster_url',($d['title']).(!empty($d['release_year'])?'-'.$d['release_year']:'').'-poster'); $d['is_published']=$r->boolean('is_published');
+        $token=$d['poster_token']??null;
+        $name=$d['title'].(!empty($d['release_year'])?'-'.$d['release_year']:'').'-poster';
+        if($token && !$r->hasFile('poster_url_file')){
+            if(!$r->boolean('poster_reuse_confirmed'))throw ValidationException::withMessages(['poster_token'=>'Confirm permission to use this poster.']);
+            $d['poster_url']=Media::savePosterBytes(PreparedPoster::read($r->user()->id,$token),$name);
+        }else $d['poster_url']=Media::save($r,'poster_url',$name);
+        $d['is_published']=$r->boolean('is_published');
         if ($d['is_published'] && !$d['poster_url']) throw ValidationException::withMessages(['poster_url'=>'Add a poster before publishing.']);
         $anime=DB::transaction(function()use($d,$anime){
             $studio=trim($d['studio']??'');
@@ -71,6 +79,7 @@ class CatalogController extends Controller
             $record->genres()->sync($ids);
             return $record;
         });
+        if($token)PreparedPoster::forget($r->user()->id,$token);
         return redirect()->route('admin.anime.show',$anime)->with('success','Anime saved.');
     }
     public function show(Anime $anime)

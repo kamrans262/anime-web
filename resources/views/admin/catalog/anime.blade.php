@@ -12,12 +12,14 @@
 https://chineseanimetv.com/anime/...
 https://donghua4k.net/anime/...
 https://animexin.dev/..."></textarea><span class="help">Paste one series link per website for the same anime. We compare the supplied pages and fill missing fields.</span></div>
-<label class="check"><input id="autofill-image-rights" type="checkbox"> Download poster options (I have permission to use the images)</label>
+<label class="check"><input id="autofill-image-rights" type="checkbox" name="poster_reuse_confirmed" value="1" @checked(old('poster_reuse_confirmed'))> Download poster options (I have permission to use the images)</label>
 <button class="btn secondary" type="button" id="autofill-fetch">Fetch Details</button>
 <button class="btn secondary" type="button" id="autofill-poster" hidden>Download poster options</button>
 <p class="help" id="autofill-status" role="status" aria-live="polite"></p>
 <div id="autofill-results" class="source-box" hidden></div>
 <div class="field" id="autofill-scope-box" hidden><label for="autofill-scope">Metadata scope</label><select id="autofill-scope"></select><span class="help">Series and season-specific release dates and counts are kept separate. Select the scope you want to save.</span></div>
+<input type="hidden" name="poster_token" id="poster-token" value="{{ old('poster_token') }}">
+@if(old('poster_token'))<p class="help">Previously selected poster is retained temporarily. Fetch details again to change it.</p>@endif
 <div id="autofill-gallery-box" hidden>
 <h3>Select a poster</h3>
 <p class="help">Choose the image you want to save. The recommendation considers resolution, portrait layout and selected scope.</p>
@@ -62,7 +64,8 @@ const button=document.getElementById('autofill-fetch'),posterButton=document.get
 const endpoint={{ \Illuminate\Support\Js::from(route('admin.anime.autofill',[],false)) }},posterEndpoint={{ \Illuminate\Support\Js::from(route('admin.anime.autofill.poster',[],false)) }};
 const csrf=document.querySelector('input[name="_token"]').value;
 let posters=[],objectUrl=null,busy=false,rows=[],downloaded=new Map(),selectedToken=null;
-const gallery=document.getElementById('autofill-gallery'),galleryBox=document.getElementById('autofill-gallery-box'),fileInput=document.querySelector('input[name="poster_url_file"]');
+const gallery=document.getElementById('autofill-gallery'),galleryBox=document.getElementById('autofill-gallery-box'),fileInput=document.querySelector('input[name="poster_url_file"]'),tokenInput=document.getElementById('poster-token');
+selectedToken=tokenInput.value||null;
 const fields=['title','original_title','aliases','type','status','release_year','studio','genres','format','release_date','country','language','subtitles','network','duration_minutes','episode_count'];
 const extra=new Set(['scope','season_number','format','release_date','country','language','subtitles','network','duration_minutes','episode_count']);
 const scopeSelect=document.getElementById('autofill-scope'),scopeBox=document.getElementById('autofill-scope-box');
@@ -145,7 +148,7 @@ function merge(){
 }
 function clearSelection(){
  if(selectedToken!==null)fileInput.value='';
- selectedToken=null;
+ selectedToken=null;tokenInput.value='';
  if(objectUrl)URL.revokeObjectURL(objectUrl);
  objectUrl=null;preview.removeAttribute('src');preview.hidden=true;
 }
@@ -156,8 +159,7 @@ function clearGallery(){
 }
 function selectPoster(item){
  if(busy||!rights.checked)return;
- const file=new File([item.blob],'anime-poster.'+item.ext,{type:item.blob.type}),transfer=new DataTransfer();transfer.items.add(file);
- try{fileInput.files=transfer.files;if(fileInput.files.length!==1||fileInput.files[0].size!==item.blob.size)throw Error();}catch{status.textContent='Your browser could not attach the image. Download it and upload manually.';return;}
+ fileInput.value='';tokenInput.value=item.token;
  document.getElementById('poster_url').value='';
  selectedToken=item.token;
  if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(item.blob);preview.src=objectUrl;preview.hidden=false;
@@ -210,7 +212,7 @@ async function download(){
 function setBusy(value){busy=value;button.disabled=value;posterButton.disabled=value;document.querySelector('button[type="submit"]').disabled=value;renderGallery();}
 scopeSelect.addEventListener('change',()=>{if(busy)return;clearSelection();merge();});
 rights.addEventListener('change',()=>{if(!rights.checked){clearGallery();posterButton.hidden=!posters.length;status.textContent='Poster options cleared. Fetch details again to get fresh download links.';}});
-fileInput.addEventListener('change',()=>{selectedToken=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.hidden=true;renderGallery();});
+fileInput.addEventListener('change',()=>{selectedToken=null;tokenInput.value='';if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.hidden=true;renderGallery();});
 posterButton.addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await download()}catch(e){status.textContent=e.message}finally{setBusy(false)}});
 button.addEventListener('click',async()=>{
  if(busy)return;
