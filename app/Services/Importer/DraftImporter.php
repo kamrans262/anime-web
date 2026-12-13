@@ -82,7 +82,8 @@ final class DraftImporter
             if(!$chosen && !$metadataOnly) throw ValidationException::withMessages(['episodes'=>'Select at least one full episode.']);
             if($metadataOnly) $chosen=[];
             if($create) {
-                $base=Str::limit(Str::slug($payload['title']) ?: 'donghua',180,'');
+                $sourceSlug=str_starts_with($catalog->external_key,'web:')?substr($catalog->external_key,4):'';
+                $base=preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$sourceSlug)&&strlen($sourceSlug)<=151?$sourceSlug:Str::limit(Str::slug($payload['title']) ?: 'donghua',180,'');
                 $slug=$base; $i=2;
                 // Existing slug or exact title is a mapping conflict, not a new anime.
                 if(Anime::where('slug',$base)->orWhere('title',$payload['title'])->exists() || (new AnimeMatcher())->suggestions($payload))

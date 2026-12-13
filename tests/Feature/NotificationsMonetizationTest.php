@@ -119,7 +119,7 @@ class NotificationsMonetizationTest extends TestCase
     public function test_page_views_count_real_page_requests_not_bots_or_api(): void
     {
         config(['donghua.analytics_enabled'=>true]);
-        [$anime,$season,$episode]=$this->catalog();$path='/anime/example-notifications/season-1/episode-1';
+        [$anime,$season,$episode]=$this->catalog();$path='/watch/example-notifications-episode-1';
         $this->get($path,['User-Agent'=>'Mozilla/5.0 ExampleBrowser'])->assertOk();
         $this->get($path,['User-Agent'=>'Mozilla/5.0 ExampleBrowser'])->assertOk();
         $this->get($path,['User-Agent'=>'Googlebot'])->assertOk();

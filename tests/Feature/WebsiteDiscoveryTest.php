@@ -324,6 +324,21 @@ HTML;
         $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'failed']);
     }
 
+    public function test_direct_chineseanimetv_series_replaces_catalog_request(): void
+    {
+        $admin=$this->admin();$this->actingAs($admin);
+        config(['importer.websites.chineseanimetv.authorized'=>true]);
+        $interactive=app(\App\Services\Importer\InteractiveDiscovery::class);
+        $job=$interactive->request($admin->id,'chineseanimetv','browse','1');
+        app(\App\Services\Importer\WebsiteCatalogCrawler::class)->start('chineseanimetv',1,$admin->id);
+        $transport=$this->mock(FeedTransport::class);
+        $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/robots.txt','text/plain')->andReturn("User-agent: *\nDisallow: /admin/");
+        $transport->shouldReceive('document')->once()->with('https://chineseanimetv.com/anime/renegade-immortal','text/html')->andReturn('<h1>Renegade Immortal</h1><a href="/watch/renegade-immortal-episode-171">Episode 171</a>');
+        $this->post(route('admin.importer.website.series'),['slug'=>'https://chineseanimetv.com/anime/renegade-immortal'])->assertOk()->assertSee('Episode 171')->assertDontSee('Catalog candidates');
+        $this->assertDatabaseHas('import_website_requests',['id'=>$job->id,'status'=>'cancelled']);
+        $this->assertDatabaseHas('import_website_crawls',['provider'=>'chineseanimetv','status'=>'cancelled']);
+    }
+
     public function test_cooldown_queues_inspection_preserves_catalog_and_reuses_cached_results(): void
     {
         $this->actingAs($this->admin());
@@ -339,7 +354,7 @@ HTML;
         $this->post(route('admin.importer.website.series'),$request)->assertRedirect($redirect->headers->get('Location'));
         $this->assertDatabaseCount('import_website_requests',1);
         $this->assertDatabaseHas('import_website_requests',['provider'=>'animexin','status'=>'pending','target'=>'example-series']);
-        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request queued')->assertSee('Example Series');
+        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request queued')->assertDontSee('Catalog candidates');
         $job=\Illuminate\Support\Facades\DB::table('import_website_requests')->first();
         $status=route('admin.importer.website.request-status',['provider'=>'animexin','request'=>$job->request_key]);
         $this->getJson($status)->assertOk()->assertJsonPath('status','pending');
@@ -349,7 +364,7 @@ HTML;
         $this->travel(61)->seconds();
         $this->artisan('donghua:import-web-request')->assertSuccessful();
         $this->getJson($status)->assertOk()->assertJsonPath('status','completed');
-        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request completed')->assertSee('2 conservative number candidates')->assertSee('Catalog candidates');
+        $this->get($redirect->headers->get('Location'))->assertOk()->assertSee('Request completed')->assertSee('2 conservative number candidates')->assertDontSee('Catalog candidates');
         $this->post(route('admin.importer.website.series'),$request)->assertOk()->assertSee('2 conservative number candidates');
         $this->assertDatabaseCount('import_catalogs',0);
     }

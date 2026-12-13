@@ -108,10 +108,25 @@ class PublicSiteController extends Controller
         $schema=['@type'=>'TVSeason','name'=>$record->title,'seasonNumber'=>$record->number,'url'=>Url::season($record),'partOfSeries'=>['@type'=>'TVSeries','name'=>$anime->title,'url'=>Url::anime($anime)]];
         return $this->render($r,'season',['anime'=>$anime,'season'=>$record,'episodes'=>$episodes],$this->meta($record,$title,$record->description,$canonical,$record->poster_url?:$anime->poster_url),$this->baseCrumbs()+[$anime->title=>Url::anime($anime),'Season '.$record->number=>Url::season($record)],[$schema]);
     }
+    public function watch(Request $r,string $slug,int $episode)
+    {
+        return $this->episode($r,$slug,1,$episode);
+    }
+
+    public function legacyEpisode(Request $r,string $slug,int $season,int $episode)
+    {
+        $anime=$this->animeRecord($slug);
+        $record=$this->seasonRecord($anime,$season);
+        $e=$record->episodes()->published()->where('number',$episode)->firstOrFail();
+        $e->setRelation('season',$record);
+        return redirect()->to(Url::episode($e),301);
+    }
+
     public function episode(Request $r,string $slug,int $season,int $episode)
     {
         $anime=$this->animeRecord($slug);$record=$this->seasonRecord($anime,$season);
         $e=$record->episodes()->published()->where('number',$episode)->with('season.anime')->firstOrFail();
+        if($season===1&&$r->routeIs('public.episode.season'))return redirect()->to(Url::episode($e),301);
         $sources=$e->sources()->where('rights_confirmed',true)->get()->map(function($s){
             $video=VideoProvider::normalize($s->source_url);
             return $video ? $video+['id'=>$s->id,'language'=>$s->language,'quality'=>$s->quality,'uploaded_on'=>$s->uploaded_on] : null;

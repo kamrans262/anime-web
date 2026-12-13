@@ -46,6 +46,14 @@
 @elseif($job && $job->status==='completed' && request()->query('request')===$job->request_key)
 <div class="success">Request completed. Review the results below.</div>
 @endif
+<form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
+@csrf
+<input type="hidden" name="provider" value="{{ $provider }}">
+<div class="field"><label for="slug">Series URL or identifier</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="{{ 'https://'.config('importer.websites.'.$provider.'.host').config('importer.websites.'.$provider.'.series_prefix').'example-title' }}" required maxlength="220"></div>
+<button class="btn">Find episodes</button>
+</form>
+<p class="help">Find episodes checks only the specified series. Browse catalog is a separate optional action.</p>
+<details @if(!$direct) open @endif><summary>Browse entire catalog (optional)</summary>
 @if(config('importer.websites.'.$provider.'.catalog'))
 <form method="post" data-discovery-request action="{{ route('admin.importer.website.browse') }}">
 @csrf
@@ -60,12 +68,8 @@
 @else
 <p class="muted">The catalog index is not verified for this website. Only the observed series path is available for testing.</p>
 @endif
-<form method="post" data-discovery-request action="{{ route('admin.importer.website.series') }}">
-@csrf
-<input type="hidden" name="provider" value="{{ $provider }}">
-<div class="field"><label for="slug">Series URL or identifier</label><input id="slug" name="slug" value="{{ $slug }}" placeholder="{{ 'https://'.config('importer.websites.'.$provider.'.host').config('importer.websites.'.$provider.'.series_prefix').'example-title' }}" required maxlength="220"></div>
-<button class="btn">Find episodes</button>
-</form>
+</details>
+
 @endif
 </div>
 @if($titles)
@@ -160,7 +164,7 @@
     });
     @if($enabled && $job && $job->status==='pending')
     const statusUrl={{ \Illuminate\Support\Js::from(route('admin.importer.website.request-status',['provider'=>$provider,'request'=>$job->request_key],false)) }};
-    const resultUrl={{ \Illuminate\Support\Js::from(route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key],false)) }};
+    const resultUrl={{ \Illuminate\Support\Js::from(route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]+($job->kind==='series'?['slug'=>$job->target,'mode'=>'series']:[]),false)) }};
     async function poll(){
         try{
             const response=await fetch(statusUrl,{credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});

@@ -43,7 +43,7 @@ final class WebsiteCatalogCrawler
     {
         $jobs=DB::table('import_website_crawls')->where('status','pending')->orderBy('updated_at')->orderBy('id')->get();
         foreach($jobs as $job) {
-            if(Cache::has('donghua-web-discovery-'.$job->provider)) continue;
+            if(Cache::has('donghua-web-discovery-'.$job->provider)||DB::table('import_website_requests')->where('provider',$job->provider)->where('kind','series')->where('status','pending')->exists()) continue;
             $lock=Cache::lock('donghua-catalog-crawl-'.$job->provider,60);
             if(!$lock->get()) continue;
             try {

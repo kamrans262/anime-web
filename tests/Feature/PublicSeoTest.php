@@ -25,21 +25,22 @@ class PublicSeoTest extends TestCase
     {
         config(['app.url'=>'https://example.test']);
         [$anime,$season,$episode]=$this->catalog();
-        $this->get('/')->assertOk()->assertSee('Example First Season')->assertSee('Example Donghua')->assertSee('/anime/example-donghua/season-1/episode-7',false)->assertDontSee('#series/',false);
+        $this->get('/')->assertOk()->assertSee('Example First Season')->assertSee('Example Donghua')->assertSee('/watch/example-donghua-episode-7',false)->assertDontSee('#series/',false);
         $this->get('/anime/example-donghua')->assertOk()->assertSee('Original series synopsis.')->assertSee('TVSeries',false);
         $this->get('/anime/example-donghua/season-1')->assertOk()->assertSee('Episode 7')->assertDontSee('Episode 8');
-        $this->get('/anime/example-donghua/season-1/episode-7')->assertOk()
+        $this->get('/watch/example-donghua-episode-7')->assertOk()
             ->assertSee('Original episode recap.')->assertSee('https://www.dailymotion.com/embed/video/xabc123',false)
             ->assertSee('VideoObject',false)->assertSee('BreadcrumbList',false)
-            ->assertSee('href="https://example.test/anime/example-donghua/season-1/episode-7"',false)
+            ->assertSee('href="https://example.test/watch/example-donghua-episode-7"',false)
             ->assertHeader('X-Robots-Tag','noindex, follow');
-        $this->get('/anime/example-donghua/season-1/episode-8')->assertNotFound();
+        $this->get('/anime/example-donghua/season-1/episode-7')->assertRedirect('https://example.test/watch/example-donghua-episode-7')->assertStatus(301);
+        $this->get('/watch/example-donghua-episode-8')->assertNotFound();
         $this->get('/anime/example-donghua/season-01')->assertNotFound();
         $this->get('/anime/not-found')->assertNotFound();
         $this->get('/genre/cultivation')->assertOk()->assertSee('Example Donghua');
-        $this->getJson('/api/v1/episodes/'.$episode->id)->assertOk()->assertJsonPath('data.web_url','https://example.test/anime/example-donghua/season-1/episode-7');
+        $this->getJson('/api/v1/episodes/'.$episode->id)->assertOk()->assertJsonPath('data.web_url','https://example.test/watch/example-donghua-episode-7');
         $anime->update(['is_published'=>false]);
-        $this->get('/anime/example-donghua/season-1/episode-7')->assertNotFound();
+        $this->get('/watch/example-donghua-episode-7')->assertNotFound();
     }
 
     public function test_home_cards_open_latest_published_watch_page_and_watch_layout_is_ordered(): void
@@ -47,8 +48,8 @@ class PublicSeoTest extends TestCase
         [$anime,$season,$episode]=$this->catalog();
         $old=$season->episodes()->create(['number'=>1,'is_published'=>true,'published_at'=>now()->subDays(2)]);
         $old->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xold123','rights_confirmed'=>true]);
-        $this->get('/')->assertOk()->assertSee('home-watch-card',false)->assertSee('Watch latest episode')->assertSee('/season-1/episode-7',false);
-        $this->get('/anime/example-donghua/season-1/episode-7')->assertOk()->assertSeeInOrder(['id="video-player"','id="watch-episodes"','data-episode-number="7"','data-episode-number="1"','watch-series-panel'],false)->assertDontSee('data-episode-number="8"',false);
+        $this->get('/')->assertOk()->assertSee('home-watch-card',false)->assertSee('Watch latest episode')->assertSee('/watch/example-donghua-episode-7',false);
+        $this->get('/watch/example-donghua-episode-7')->assertOk()->assertSeeInOrder(['id="video-player"','id="watch-episodes"','data-episode-number="7"','data-episode-number="1"','watch-series-panel'],false)->assertDontSee('data-episode-number="8"',false);
     }
 
     public function test_indexing_and_sitemaps_fail_closed(): void
@@ -66,7 +67,7 @@ class PublicSeoTest extends TestCase
         $this->get('https://example.test/donghua?page=bad')->assertNotFound();
         $this->get('https://example.test/bookmarks')->assertOk()->assertHeader('X-Robots-Tag','noindex, follow');
         $this->get('https://example.test/sitemap.xml')->assertOk()->assertSee('sitemapindex',false)->assertSee('https://example.test/sitemaps/episodes-1.xml',false);
-        $this->get('https://example.test/sitemaps/episodes-1.xml')->assertOk()->assertSee('/anime/example-donghua/season-1/episode-7',false)->assertDontSee('/episode-8',false);
+        $this->get('https://example.test/sitemaps/episodes-1.xml')->assertOk()->assertSee('/watch/example-donghua-episode-7',false)->assertDontSee('/episode-8',false);
         config(['seo.indexing_enabled'=>false]);
         $this->get('https://example.test/')->assertHeader('X-Robots-Tag','noindex, follow');
     }
@@ -97,7 +98,7 @@ class PublicSeoTest extends TestCase
         [$anime,$season,$episode]=$this->catalog();
         $anime->update(['original_title'=>'示例动画','aliases'=>'Example Alternative','release_year'=>2025,'catalog_details'=>['scope'=>'series','network'=>'Example Network','format'=>'3D','country'=>'China']]);
         $episode->update(['description'=>null]);
-        $url='/anime/example-donghua/season-1/episode-7';
+        $url='/watch/example-donghua-episode-7';
         $this->get($url)->assertOk()->assertSee('Original season synopsis.')->assertSee('Example Network')->assertSee('示例动画')->assertSee('Example Alternative')->assertSee('Cultivation')->assertSee('Published')->assertSee('https://example.com/poster.webp',false);
         $anime->update(['aliases'=>'Updated alternative','catalog_details'=>['scope'=>'series','network'=>'Updated Network']]);
         $season->update(['description'=>null]);
@@ -108,6 +109,6 @@ class PublicSeoTest extends TestCase
     {
         [,$season,$episode]=$this->catalog();
         $episode->sources()->update(['uploaded_on'=>null]);
-        $this->get('/anime/example-donghua/season-1/episode-7')->assertOk()->assertDontSee('VideoObject',false);
+        $this->get('/watch/example-donghua-episode-7')->assertOk()->assertDontSee('VideoObject',false);
     }
 }

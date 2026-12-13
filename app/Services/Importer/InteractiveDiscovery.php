@@ -85,6 +85,16 @@ final class InteractiveDiscovery
         return DB::table('import_website_requests')->where('user_id',$userId)->where('provider',$provider)->first();
     }
 
+    public function prioritizeSeries(int $userId,string $provider,string $slug): void
+    {
+        DB::table('import_website_requests')->where('user_id',$userId)->where('provider',$provider)->where('status','pending')
+            ->where(fn($q)=>$q->where('kind','!=','series')->orWhere('target','!=',$slug))
+            ->update(['status'=>'cancelled','message'=>'Replaced by a direct series inspection.','updated_at'=>now()]);
+        // Stop this administrator's previous whole-catalog crawl, not other administrators' jobs.
+        DB::table('import_website_crawls')->where('provider',$provider)->where('requested_by',$userId)->where('status','pending')
+            ->update(['status'=>'cancelled','message'=>'Replaced by direct series inspection.','updated_at'=>now()]);
+    }
+
     public function request(int $userId,string $provider,string $kind,string $target): object
     {
         abort_unless($this->web->enabled($provider),403);
@@ -95,7 +105,7 @@ final class InteractiveDiscovery
                 'status'=>'pending','created_at'=>now(),'updated_at'=>now(),
             ]);
             $row=DB::table('import_website_requests')->where('user_id',$userId)->where('provider',$provider)->lockForUpdate()->first();
-            if($row->status==='pending') return $row;
+            if($row->status==='pending' && ($kind!=='series'||($row->kind==='series'&&$row->target===$target))) return $row;
             DB::table('import_website_requests')->where('id',$row->id)->update([
                 'kind'=>$kind,'target'=>$target,'request_key'=>Str::random(32),'status'=>'pending','message'=>null,
                 'created_at'=>now(),'updated_at'=>now(),
@@ -115,7 +125,7 @@ final class InteractiveDiscovery
         DB::table('import_website_requests')->where('status','pending')->where('created_at','<',now()->subMinutes(15))
             ->update(['status'=>'failed','message'=>'Request expired. Select the title or catalog page again.','updated_at'=>now()]);
         DB::table('import_website_requests')->where('status','!=','pending')->where('updated_at','<',now()->subDay())->delete();
-        $jobs=DB::table('import_website_requests')->where('status','pending')->orderBy('created_at')->orderBy('id')->limit(50)->get();
+        $jobs=DB::table('import_website_requests')->where('status','pending')->orderByRaw("CASE WHEN kind = 'series' THEN 0 ELSE 1 END")->orderBy('created_at')->orderBy('id')->limit(50)->get();
         foreach($jobs as $job) {
             $lock=Cache::lock('donghua-interactive-job-'.$job->id,60);
             if(!$lock->get()) continue;

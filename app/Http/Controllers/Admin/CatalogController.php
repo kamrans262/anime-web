@@ -81,6 +81,7 @@ class CatalogController extends Controller
     public function saveAnime(Request $r,?Anime $anime=null)
     {
         $d=$r->validate([
+            'slug'=>['nullable','string','max:180','regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',Rule::unique('animes','slug')->ignore($anime?->id)],
             'title'=>['required','string','max:200'],'original_title'=>['nullable','string','max:255'],'aliases'=>['nullable','string','max:3000'],
             'description'=>['nullable','string','max:20000',Rule::requiredIf($r->boolean('is_published'))],
             'type'=>['required',Rule::in(['series','movie'])],'status'=>['required',Rule::in(['upcoming','ongoing','completed'])],
@@ -118,7 +119,8 @@ class CatalogController extends Controller
                 $ids[]=Genre::firstOrCreate(['name'=>$genre],['slug'=>$this->slug($genre,Genre::class)])->id;
             }
             $record=$anime ?? new Anime();
-            if (!$record->exists) $record->slug=$this->slug($d['title'],Anime::class);
+            if (!$record->exists) $record->slug=$d['slug']??$this->slug($d['title'],Anime::class);
+            unset($d['slug']);
             $record->fill(collect($d)->only($record->getFillable())->all())->save();
             $record->genres()->sync($ids);
             return $record;

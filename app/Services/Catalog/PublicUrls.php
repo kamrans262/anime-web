@@ -14,6 +14,6 @@ final class PublicUrls
         return $s?->latestPublishedEpisode?self::episode($s->latestPublishedEpisode->setRelation('season',$s->setRelation('anime',$a))):self::anime($a);
     }
     public static function season(Season $s): string {return self::route('public.season',['slug'=>$s->anime->slug,'season'=>$s->number]);}
-    public static function episode(Episode $e): string {return self::route('public.episode',['slug'=>$e->season->anime->slug,'season'=>$e->season->number,'episode'=>$e->number]);}
+    public static function episode(Episode $e): string {return $e->season->number===1 ? self::route('public.episode',['slug'=>$e->season->anime->slug,'episode'=>$e->number]) : self::route('public.episode.season',['slug'=>$e->season->anime->slug,'season'=>$e->season->number,'episode'=>$e->number]);}
     public static function article(Article $a): string {return self::route('public.article',['slug'=>$a->anime->slug,'kind'=>$a->kind,'article'=>$a->slug]);}
 }

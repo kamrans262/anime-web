@@ -42,7 +42,7 @@ final class AnimeAutofillController extends Controller
             $matches[]=['provider'=>$id,'url'=>'https://'.$site['host'].$site['series_prefix'].$candidate->slug.$site['series_suffix']];
         }
         $duplicates=Anime::whereRaw('LOWER(title) = ?', [mb_strtolower($title)])->limit(5)->get(['id','title']);
-        return response()->json(['provider'=>$provider,'fields'=>$data['fields'],'poster_token'=>$token,'matches'=>$matches,'duplicates'=>$duplicates])->header('Cache-Control','private, no-store');
+        return response()->json(['provider'=>$provider,'source_slug'=>$slug,'fields'=>$data['fields'],'poster_token'=>$token,'matches'=>$matches,'duplicates'=>$duplicates])->header('Cache-Control','private, no-store');
     }
 
     public function poster(Request $r,WebsiteDiscovery $web,InteractiveDiscovery $interactive)

@@ -30,6 +30,7 @@ https://animexin.dev/..."></textarea><span class="help">Paste one series link pe
 @endif
 <div class="form-grid">
 <div class="field"><label for="title">Anime title *</label><input id="title" name="title" required maxlength="200" value="{{ old('title',$anime?->title) }}"></div>
+<div class="field"><label for="slug">URL slug</label><input id="slug" name="slug" maxlength="180" value="{{ old('slug',$anime?->slug) }}" @if($anime) readonly @endif placeholder="renegade-immortal"><span class="help">Copied from the supplied series URL when available. Existing slugs stay unchanged to preserve links.</span></div>
 <div class="field"><label for="original_title">Original title</label><input id="original_title" name="original_title" value="{{ old('original_title',$anime?->original_title) }}"></div>
 <div class="field span-two"><label for="aliases">Alternative names</label><input id="aliases" name="aliases" value="{{ old('aliases',$anime?->aliases) }}" placeholder="Other English names or Chinese title"></div>
 <div class="field span-two"><label for="description">Synopsis</label><textarea id="description" name="description">{{ old('description',$anime?->description) }}</textarea><span class="help">Write an original, accurate description. Required to publish.</span></div>
@@ -93,6 +94,8 @@ function merge(){
  scopeSelect.replaceChildren();for(const scope of scopes){const o=document.createElement('option');o.value=scope;o.textContent=scope==='series'?'Whole series':'Season '+scope.split(':')[1];scopeSelect.append(o);}
  scopeSelect.value=scopes.includes(previous)?previous:(scopes.includes('series')?'series':scopes[0]||'');scopeBox.hidden=scopes.length<2;
  const selected=scopeSelect.value,data=all.filter(d=>scopeOf(d)===selected);
+ const slugSource=data.find(d=>d.provider==='chineseanimetv')||data[0];
+ if(slugSource?.source_slug)assign('slug',slugSource.source_slug);
  assign('scope',selected.startsWith('season:')?'season':'series');assign('season_number',selected.startsWith('season:')?selected.split(':')[1]:'');
  posters=all.filter(d=>d.poster_token).map(d=>({token:d.poster_token,provider:d.provider,scope:scopeOf(d)}));
  posterButton.hidden=!posters.length||posters.every(p=>downloaded.has(p.token));

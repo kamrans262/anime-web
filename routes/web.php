@@ -14,7 +14,9 @@ Route::controller(PublicSiteController::class)->group(function(){
     Route::get('/genre/{genre}','catalog')->name('public.genre');
     Route::get('/anime/{slug}','anime')->name('public.anime');
     Route::get('/anime/{slug}/season-{season}','season')->where('season','[1-9][0-9]*')->name('public.season');
-    Route::get('/anime/{slug}/season-{season}/episode-{episode}','episode')->where('season','[1-9][0-9]*')->where('episode','[1-9][0-9]*')->name('public.episode');
+    Route::get('/watch/{slug}-episode-{episode}','watch')->where('slug','[a-z0-9][a-z0-9-]*')->where('episode','[1-9][0-9]*')->name('public.episode');
+    Route::get('/watch/{slug}/season-{season}-episode-{episode}','episode')->where('season','[1-9][0-9]*')->where('episode','[1-9][0-9]*')->name('public.episode.season');
+    Route::get('/anime/{slug}/season-{season}/episode-{episode}','legacyEpisode')->where('season','[1-9][0-9]*')->where('episode','[1-9][0-9]*')->name('public.episode.legacy');
     Route::get('/anime/{slug}/{kind}','articles')->whereIn('kind',array_keys(\App\Models\Article::KINDS))->name('public.article-kind');
     Route::get('/anime/{slug}/{kind}/{article}','article')->whereIn('kind',array_keys(\App\Models\Article::KINDS))->name('public.article');
     Route::get('/schedule','schedule')->name('public.schedule');

@@ -34,7 +34,7 @@ class CatalogTest extends TestCase
         $episode->sources()->create(['provider'=>'dailymotion','source_url'=>'https://geo.dailymotion.com/player/test.html?video=xtest1','rights_confirmed'=>true,'position'=>8]);
         $episode->sources()->create(['provider'=>'rumble','source_url'=>'https://rumble.com/embed/vhidden/','rights_confirmed'=>false,'position'=>9]);
         $this->getJson('/api/v1/episodes/'.$episode->id.'/sources')->assertOk()->assertJsonCount(8,'data');
-        $this->get('/anime/'.$anime->slug.'/season-1/episode-1')->assertOk()->assertSee('Server 8')->assertSee('Try next server')->assertDontSee('Server 9');
+        $this->get('/watch/'.$anime->slug.'-episode-1')->assertOk()->assertSee('Server 8')->assertSee('Try next server')->assertDontSee('Server 9');
         $first=$episode->sources()->firstOrFail();
         $this->actingAs($this->editor());
         $rows=$episode->sources()->where('rights_confirmed',true)->get()->take(8)->map(fn($source)=>['url'=>$source->source_url,'rights'=>1,'language'=>'en'])->all();
@@ -111,8 +111,8 @@ class CatalogTest extends TestCase
         $this->assertTrue($season->fresh()->is_published);
         $this->assertSame($anime->description,$season->fresh()->description);
         $this->assertTrue($episode->fresh()->is_published);
-        $this->get('/anime/'.$anime->slug)->assertOk()->assertSee('Episode 1')->assertSee('/season-1/episode-1',false);
-        $this->get('/anime/'.$anime->slug.'/season-1/episode-1')->assertOk();
+        $this->get('/anime/'.$anime->slug)->assertOk()->assertSee('Episode 1')->assertSee('/watch/'.$anime->slug.'-episode-1',false);
+        $this->get('/watch/'.$anime->slug.'-episode-1')->assertOk();
     }
 
     public function test_local_poster_can_be_served_without_a_storage_symlink(): void

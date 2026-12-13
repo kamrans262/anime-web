@@ -20,7 +20,8 @@ class WebsiteDiscoveryController extends Controller
         $enabled=$web->enabled($provider);
         $page=(int)$r->session()->get('website_discovery_page_'.$provider,1);
         $page=max(1,min(100,$page));
-        $cached=$enabled?$interactive->cached($provider,'browse',(string)$page):null;
+        $direct=$slug!=='' || $r->query('mode')==='series';
+        $cached=$enabled&&!$direct?$interactive->cached($provider,'browse',(string)$page):null;
         $interactive->settleBlocked($r->user()->id,$provider);
         $job=$interactive->current($r->user()->id,$provider);
         $series=$enabled&&$result!==null?$result['data']:null;
@@ -35,7 +36,7 @@ class WebsiteDiscoveryController extends Controller
         }
         return view('admin.importer.website',['providers'=>$this->providers(),'provider'=>$provider,'enabled'=>$enabled,
             'titles'=>$cached['data']??[],'catalogObserved'=>$cached['observed_at']??null,'seriesObserved'=>$result['observed_at']??null,
-            'series'=>$series,'token'=>$token,'page'=>$page,'slug'=>$slug,'comparison'=>collect($comparison)->keyBy('number')->all(),
+            'direct'=>$direct,'series'=>$series,'token'=>$token,'page'=>$page,'slug'=>$slug,'comparison'=>collect($comparison)->keyBy('number')->all(),
             'sourceSeason'=>$sourceSeason,'job'=>$job,'cooldown'=>$interactive->remaining($provider),'cooldownInfo'=>$interactive->cooldownInfo($provider),'catalogStale'=>$cached['stale']??false,'seriesStale'=>$result['stale']??false,'notice'=>$notice]);
     }
 
@@ -63,7 +64,7 @@ class WebsiteDiscoveryController extends Controller
             return redirect()->route('admin.importer.website',['provider'=>$provider]+($kind==='series'?['slug'=>$target]:[]))->withErrors(['website'=>$message]);
         }
         $job=$interactive->request($r->user()->id,$provider,$kind,$target);
-        $redirect=redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]);
+        $redirect=redirect()->route('admin.importer.website',['provider'=>$provider,'request'=>$job->request_key]+($job->kind==='series'?['slug'=>$job->target,'mode'=>'series']:[]));
         if($job->kind!==$kind || $job->target!==$target) $redirect->with('notice','An earlier request is still queued. Finish or cancel it before selecting another title.');
         return $redirect;
     }
@@ -105,6 +106,7 @@ class WebsiteDiscoveryController extends Controller
         $d=$r->validate(['provider'=>['required',Rule::in(array_keys($this->providers()))],'slug'=>['required','string','regex:/^[a-z0-9][a-z0-9-]{0,150}$/D',Rule::notIn(['anime','anime-list','list-mode','page','search','schedule','release-date','contact','privacy-policy','terms','dmca','login','register','about-us']), 'not_regex:/-episode-[0-9]/i']]);
         $provider=$d['provider'];$slug=$d['slug'];
         abort_unless($web->enabled($provider),403);
+        $interactive->prioritizeSeries($r->user()->id,$provider,$slug);
         $job=$interactive->current($r->user()->id,$provider);
         if($job&&$job->status==='pending' && !$interactive->cached($provider,'series',$slug)) return $this->enqueue($r,$interactive,$provider,'series',$slug);
         try { $result=$interactive->load($provider,'series',$slug); }
