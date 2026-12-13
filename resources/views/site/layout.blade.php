@@ -213,6 +213,33 @@
 
 .sponsor-slot{padding:10px;margin:12px 0 16px;background:var(--panel);border:1px solid var(--line);border-radius:6px;text-align:center}.sponsor-caption{display:block;color:var(--muted);font-size:10px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:6px}.sponsor-slot a{display:block;max-width:728px;margin:auto;background:#151515;aspect-ratio:728/90;overflow:hidden}.sponsor-slot img{display:block;width:100%;height:100%;object-fit:contain}.sponsor-sidebar a{max-width:300px;aspect-ratio:300/250}.sponsor-slot a:hover{outline:1px solid var(--line)}@media(max-width:600px){.sponsor-slot:not(.sponsor-sidebar) a{aspect-ratio:320/90}}
 .rank.rank-unranked{grid-template-columns:64px minmax(0,1fr);align-items:start}.rank > div:last-child{min-width:0;overflow-wrap:anywhere}.rank .poster{width:100%;min-width:0}
+
+/* Homepage: elevated artwork, compact titles, and a thin orbiting red spark. */
+@property --spark-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes card-spark{to{--spark-angle:360deg}}
+.home-grid{gap:16px;padding:16px;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
+.home-watch-card{border:1px solid transparent;border-radius:12px;padding:5px;overflow:hidden;background:linear-gradient(#1d1d1d,#1d1d1d) padding-box,conic-gradient(from var(--spark-angle),#393131 0deg,#393131 285deg,#7f1d1d 310deg,#ef4444 338deg,#fff0d8 350deg,#393131 360deg) border-box;animation:card-spark 5s linear infinite;box-shadow:0 4px 12px #0005;min-width:0;display:flex;flex-direction:column}
+.home-watch-card:nth-child(3n+2){animation-delay:-1.7s}.home-watch-card:nth-child(3n){animation-delay:-3.4s}
+.home-watch-card .poster{border-radius:8px;aspect-ratio:2/2.8}
+.home-watch-card .card-title{font-size:14px;line-height:1.35;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.home-card-copy{padding:10px 7px 7px;display:flex;flex-direction:column;gap:5px;flex:1}
+.home-card-copy .card-sub{margin:0;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-card-action{margin-top:auto;font-size:11px;color:#fca5a5;font-weight:700;display:flex;justify-content:space-between;gap:4px}
+.home-watch-card .ep{border-radius:5px;font-weight:700}
+.home-watch-card:focus-visible{outline-offset:3px}
+.watch-player-panel .watch-title{font-size:clamp(16px,2vw,23px);padding:13px 15px}
+.watch-player-panel .player{width:100%}
+.watch-controls{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.watch-count{font-size:12px;font-weight:400;color:var(--muted);margin-left:5px}
+.episode-search{display:flex;gap:8px;padding:12px 14px 0}
+.episode-search input{flex:1;min-width:0;background:#141414;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:9px 12px}
+.watch-episode-grid{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;max-height:280px;overflow:auto;padding:14px;scrollbar-width:thin}
+.watch-episode-grid .page-btn{text-align:center;display:grid;place-items:center;min-height:40px;border-radius:6px;font-variant-numeric:tabular-nums}
+.watch-episode-grid .page-btn:hover{border-color:var(--accent);color:#fff}
+.watch-episode-grid .page-btn.active{background:var(--accent);color:#fff}
+@media(max-width:760px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px}.home-card-copy{padding:7px 4px 5px}.home-watch-card .card-title{font-size:12px}.home-watch-card{border-radius:9px;padding:4px}.watch-player-panel .watch-title{padding:10px;font-size:16px}.watch-player-panel .source-switch{padding:9px;gap:6px}.watch-player-panel .source-switch .btn{font-size:11px}.watch-controls .btn{flex:1;text-align:center;min-width:0}.watch-episode-grid{max-height:240px;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;padding:10px}.watch-episode-grid .page-btn{min-height:40px;padding:6px 3px}.watch-series-panel .detail-hero{grid-template-columns:88px minmax(0,1fr);gap:12px;padding:12px}.watch-series-panel .copy{font-size:13px}}
+@media(max-width:380px){.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.home-watch-card{animation:none;background:linear-gradient(#1d1d1d,#1d1d1d) padding-box,linear-gradient(#443333,#443333) border-box}.home-watch-card:hover{transform:none}}
 </style>
 </head>
 <body>

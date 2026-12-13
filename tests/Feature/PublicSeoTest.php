@@ -42,6 +42,15 @@ class PublicSeoTest extends TestCase
         $this->get('/anime/example-donghua/season-1/episode-7')->assertNotFound();
     }
 
+    public function test_home_cards_open_latest_published_watch_page_and_watch_layout_is_ordered(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $old=$season->episodes()->create(['number'=>1,'is_published'=>true,'published_at'=>now()->subDays(2)]);
+        $old->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xold123','rights_confirmed'=>true]);
+        $this->get('/')->assertOk()->assertSee('home-watch-card',false)->assertSee('Watch latest episode')->assertSee('/season-1/episode-7',false);
+        $this->get('/anime/example-donghua/season-1/episode-7')->assertOk()->assertSeeInOrder(['id="video-player"','id="watch-episodes"','data-episode-number="7"','data-episode-number="1"','watch-series-panel'],false)->assertDontSee('data-episode-number="8"',false);
+    }
+
     public function test_indexing_and_sitemaps_fail_closed(): void
     {
         $this->catalog();

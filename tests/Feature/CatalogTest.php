@@ -124,7 +124,7 @@ class CatalogTest extends TestCase
         $this->get('/catalog-images/example-poster.webp')->assertOk()->assertHeader('Content-Type','image/webp');
         $this->assertSame('/catalog-images/example-poster.webp',\App\Services\Catalog\Media::renderUrl('/storage/catalog/example-poster.webp'));
         $this->get('/storage/catalog/missing.webp')->assertNotFound();
-        $this->get('/storage/catalog/private.php')->assertNotFound();
+        $this->get('/catalog-images/private.php')->assertNotFound();
         $this->assertSame(['Martial Arts','Sci-Fi','Romance'],\App\Services\Catalog\GenreNames::clean(['Martial Arts7.87','Martial Arts','Sci-Fi8.08','Romance8.00']));
     }
 

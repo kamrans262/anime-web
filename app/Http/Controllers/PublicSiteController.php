@@ -14,6 +14,16 @@ class PublicSiteController extends Controller
         abort_if($v->fails(),404);
         return $v->validated();
     }
+    private function homeWatchTargets($items)
+    {
+        $items->load(['seasons'=>fn($q)=>$q->published()->whereHas('episodes',fn($e)=>$e->published())->reorder('number','desc')->limit(1)->with('latestPublishedEpisode')]);
+        foreach($items as $anime){
+            $season=$anime->seasons->first();
+            if($season)$season->setRelation('anime',$anime);
+        }
+        return $items;
+    }
+
     private function render(Request $r,string $view,array $data,array $meta,array $crumbs=[],array $schema=[])
     {
         $meta+=['image'=>null,'canonical'=>Url::absolute($r->path()==='/' ? '/' : '/'.$r->path())];
@@ -22,7 +32,7 @@ class PublicSiteController extends Controller
         $r->attributes->set('analytics.page',[$view,$id]);
         return view('site.'.$view,$data+compact('meta','crumbs','schema')+[
             'noindex'=>!PublicSeo::mayIndex($r),
-            'sidebarAnime'=>Anime::published()->latest('id')->limit(8)->get(),
+            'sidebarAnime'=>$view==='home'?$this->homeWatchTargets(Anime::published()->latest('id')->limit(8)->get()):Anime::published()->latest('id')->limit(8)->get(),
             'adSlots'=>\App\Services\Monetization\Ads::active(),
             'sidebarGenres'=>Genre::whereHas('animes',fn($q)=>$q->published())->orderBy('name')->limit(35)->get(),
         ]);
@@ -49,8 +59,8 @@ class PublicSiteController extends Controller
     {
         $featured=Season::featured()->whereNotNull('banner_url')->with(['anime','latestPublishedEpisode'])->limit(12)->get();
         $latest=Episode::published()->with('season.anime')->orderByDesc('published_at')->orderByDesc('id')->limit(20)->get();
-        $recent=Anime::published()->latest('id')->limit(10)->get();
-        $popular=\App\Services\Monetization\Analytics::popular(7,5);
+        $recent=$this->homeWatchTargets(Anime::published()->latest('id')->limit(10)->get());
+        $popular=$this->homeWatchTargets(\App\Services\Monetization\Analytics::popular(7,5));
         if($recent->isEmpty()) $r->attributes->set('seo.noindex',true);
         return $this->render($r,'home',compact('featured','latest','recent','popular'),$this->basic('Chinese Animation','Discover Chinese animation, browse donghua seasons and find the latest published episodes.',Url::route('public.home')),[],[['@type'=>'WebSite','name'=>'Donghua4All','url'=>Url::route('public.home')]]);
     }
@@ -110,7 +120,7 @@ class PublicSiteController extends Controller
         $prev=$record->episodes()->published()->where('number','<',$episode)->orderByDesc('number')->first();
         $next=$record->episodes()->published()->where('number','>',$episode)->orderBy('number')->first();
         foreach([$prev,$next] as $link)if($link)$link->setRelation('season',$record);
-        $nearby=$record->episodes()->published()->whereBetween('number',[max(1,$episode-12),$episode+12])->orderBy('number')->get();
+        $nearby=$record->episodes()->published()->reorder('number','desc')->select('id','season_id','number')->get();
         $nearby->each(fn($x)=>$x->setRelation('season',$record));
         $title=$anime->title.' Season '.$record->number.' Episode '.$e->number;
         $canonical=Url::episode($e);
