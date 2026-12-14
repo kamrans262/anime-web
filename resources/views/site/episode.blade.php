@@ -2,6 +2,13 @@
 @section('content')
 <section class="panel watch-player-panel"><h1 class="watch-title">{{ $heading }}</h1>
 <div class="player"><iframe id="video-player" src="{{ $sources->first()['embed_url'] }}" title="{{ $heading }}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+<div class="watch-controls">
+@if($prev)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($prev) }}">‹ Prev</a>@else<span class="btn secondary" aria-disabled="true">‹ Prev</span>@endif
+<a class="btn secondary" href="#watch-episodes">All Episodes</a>
+@if($next)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($next) }}">Next ›</a>@else<span class="btn secondary" aria-disabled="true">Next ›</span>@endif
+<button class="btn secondary" id="watch-fullscreen" type="button" aria-label="Expand video to fullscreen">⛶ Fullscreen</button>
+</div>
+<div class="watch-options" id="watch-options"><div class="watch-options-heading"><h2>Watch Options</h2><p>Choose a video server and available subtitle language.</p></div>
 <div class="source-switch" data-episode="{{ $episode->id }}" role="group" aria-label="Video servers">
 @foreach($sources as $source)
 <button class="btn secondary {{ $loop->first?'active':'' }}" type="button" data-source="{{ $source['id'] }}" aria-pressed="{{ $loop->first?'true':'false' }}">Server {{ $loop->iteration }} · {{ ['dailymotion'=>'Dailymotion','youtube'=>'YouTube','rumble'=>'Rumble'][$source['provider']]??$source['provider'] }} · {{ strtoupper($source['language']) }} @if($source['quality']!=='auto') · {{ strtoupper($source['quality']) }} @endif</button>
@@ -12,8 +19,7 @@
 @endif
 <span class="card-sub" id="source-error" role="status"></span>
 </div>
-<p class="card-sub content-pad">{{ $sources->count() }} video {{ $sources->count()===1?'server':'servers' }}. If playback is unavailable or slow, choose another server when available.</p>
-<div class="watch-controls">@if($prev)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($prev) }}">← Previous</a>@endif<a class="btn secondary" href="{{ '#watch-episodes' }}">All Episodes</a>@if($next)<a class="btn secondary" href="{{ \App\Services\Catalog\PublicUrls::episode($next) }}">Next →</a>@endif</div>
+</div>
 </section>
 <section class="panel watch-episodes-panel" id="watch-episodes">
 <div class="section-head"><h2>Episodes <span class="watch-count">{{ $nearby->count() }}</span></h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::season($season) }}">Season {{ $season->number }}</a></div>
@@ -24,7 +30,7 @@
 <p id="watch-episode-empty" class="content-pad card-sub" hidden>No matching episodes.</p>
 </section>
 
-@include('site.advertisement',['placement'=>'episode_below_player'])
+<div class="watch-sponsor">@include('site.advertisement',['placement'=>'episode_below_player'])</div>
 <section class="panel watch-episode-info"><div class="content-pad"><p class="card-sub">Published {{ $episode->published_at->format('M j, Y') }} · {{ $season->title }} · Subtitle language: {{ strtoupper($sources->first()['language']) }}</p>@if($episode->title)<h2>{{ $episode->title }}</h2>@endif @if($episode->description)<p class="copy">{{ $episode->description }}</p>@endif <p><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">About {{ $anime->title }}</a></p></div>@if(auth()->user()?->isMemberActive())<div class="member-panel"><form class="member-inline" method="post" action="{{ route('member.history',$episode->id) }}">@csrf<input type="hidden" name="position_seconds" value="0"><input type="hidden" name="completed" value="1"><button class="btn secondary">✓ Mark as Watched</button><a class="small-link" href="{{ route('member.library',['kind'=>'history']) }}">Watch History</a></form><p class="card-sub">Embedded players may not expose playback progress. Mark the episode after watching.</p></div>@else<div class="member-panel"><a class="small-link" href="{{ route('member.login') }}">Sign in to save watch history</a></div>@endif
 </section>
 <section class="panel watch-series-panel"><div class="section-head"><h2>About {{ $anime->title }}</h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">Series details</a></div>
@@ -49,6 +55,12 @@
 </div></div></section>
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
+ const fullscreen=document.getElementById('watch-fullscreen'),player=document.querySelector('.watch-player-panel .player');
+ if(fullscreen&&player){
+   if(!document.fullscreenEnabled||!player.requestFullscreen){fullscreen.disabled=true;fullscreen.title='Use fullscreen in the embedded video player.';}
+   else fullscreen.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await player.requestFullscreen();}catch{document.getElementById('source-error').textContent='Fullscreen is unavailable. Use the embedded player controls.';}});
+   document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'⛶ Exit fullscreen':'⛶ Fullscreen';});
+ }
  const input=document.getElementById('watch-episode-search'),grid=document.getElementById('watch-episode-grid'),empty=document.getElementById('watch-episode-empty'),current=document.getElementById('watch-episode-current');
  if(!input||!grid)return;
  const links=[...grid.querySelectorAll('[data-episode-number]')];

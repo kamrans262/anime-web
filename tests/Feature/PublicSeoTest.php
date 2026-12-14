@@ -48,8 +48,8 @@ class PublicSeoTest extends TestCase
         [$anime,$season,$episode]=$this->catalog();
         $old=$season->episodes()->create(['number'=>1,'is_published'=>true,'published_at'=>now()->subDays(2)]);
         $old->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xold123','rights_confirmed'=>true]);
-        $this->get('/')->assertOk()->assertSee('home-watch-card',false)->assertSee('Watch latest episode')->assertSee('/watch/example-donghua-episode-7',false);
-        $this->get('/watch/example-donghua-episode-7')->assertOk()->assertSeeInOrder(['id="video-player"','id="watch-episodes"','data-episode-number="7"','data-episode-number="1"','watch-series-panel'],false)->assertDontSee('data-episode-number="8"',false);
+        $this->get('/')->assertOk()->assertSee('home-watch-card',false)->assertSee('Watch latest episode')->assertSee('/watch/example-donghua-episode-7',false)->assertSee('grid-template-columns:repeat(5,minmax(0,1fr))',false);
+        $this->get('/watch/example-donghua-episode-7')->assertOk()->assertSeeInOrder(['id="video-player"','id="watch-fullscreen"','id="watch-options"','id="watch-episodes"','data-episode-number="7"','data-episode-number="1"','watch-series-panel'],false)->assertDontSee('data-episode-number="8"',false)->assertSee('class="watch-layout"',false)->assertSee('Watch Options')->assertDontSee('class="rank rank-unranked"',false);
     }
 
     public function test_indexing_and_sitemaps_fail_closed(): void

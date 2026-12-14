@@ -217,7 +217,7 @@
 /* Homepage: elevated artwork, compact titles, and a thin orbiting red spark. */
 @property --spark-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
 @keyframes card-spark{to{--spark-angle:360deg}}
-.home-grid{gap:16px;padding:16px;grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}
+.home-grid{gap:16px;padding:16px;grid-template-columns:repeat(5,minmax(0,1fr))}
 .home-watch-card{border:1px solid transparent;border-radius:12px;padding:5px;overflow:hidden;background:linear-gradient(#1d1d1d,#1d1d1d) padding-box,conic-gradient(from var(--spark-angle),#393131 0deg,#393131 285deg,#7f1d1d 310deg,#ef4444 338deg,#fff0d8 350deg,#393131 360deg) border-box;animation:card-spark 5s linear infinite;box-shadow:0 4px 12px #0005;min-width:0;display:flex;flex-direction:column}
 .home-watch-card:nth-child(3n+2){animation-delay:-1.7s}.home-watch-card:nth-child(3n){animation-delay:-3.4s}
 .home-watch-card .poster{border-radius:8px;aspect-ratio:2/2.8}
@@ -240,6 +240,50 @@
 @media(max-width:760px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px}.home-card-copy{padding:7px 4px 5px}.home-watch-card .card-title{font-size:12px}.home-watch-card{border-radius:9px;padding:4px}.watch-player-panel .watch-title{padding:10px;font-size:16px}.watch-player-panel .source-switch{padding:9px;gap:6px}.watch-player-panel .source-switch .btn{font-size:11px}.watch-controls .btn{flex:1;text-align:center;min-width:0}.watch-episode-grid{max-height:240px;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;padding:10px}.watch-episode-grid .page-btn{min-height:40px;padding:6px 3px}.watch-series-panel .detail-hero{grid-template-columns:88px minmax(0,1fr);gap:12px;padding:12px}.watch-series-panel .copy{font-size:13px}}
 @media(max-width:380px){.home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.home-watch-card{animation:none;background:linear-gradient(#1d1d1d,#1d1d1d) padding-box,linear-gradient(#443333,#443333) border-box}.home-watch-card:hover{transform:none}}
+
+/* Dedicated watch layout: desktop episode rail, player-first on smaller screens. */
+.watch-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,300px);grid-template-areas:"player episodes" "info episodes" "series series" "sponsor sponsor";gap:16px;align-items:start}
+.watch-layout>.panel{min-width:0;margin:0;border-radius:10px}
+.watch-player-panel{grid-area:player;background:#181818}
+.watch-episodes-panel{grid-area:episodes}
+.watch-episode-info{grid-area:info}
+.watch-series-panel{grid-area:series}
+.watch-sponsor{grid-area:sponsor;min-width:0}
+.watch-player-panel .watch-title{font-size:clamp(17px,2vw,24px);font-weight:750;padding:16px;line-height:1.35}
+.watch-player-panel .player{background:#050505}
+.watch-player-panel .player:fullscreen{width:100vw;height:100vh;aspect-ratio:auto}
+.watch-player-panel .player iframe:fullscreen{width:100vw;height:100vh}
+.watch-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px}
+.watch-controls .btn{min-height:39px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;border-radius:6px;padding:8px}
+.watch-controls .btn:disabled,.watch-controls .btn[aria-disabled="true"]{opacity:.4;cursor:default}
+.watch-options{margin:0 12px 12px;background:#202020;border:1px solid #303030;border-radius:8px}
+.watch-options-heading{padding:12px 13px 0}
+.watch-options-heading h2{font-size:14px}
+.watch-options-heading p{font-size:12px;color:var(--muted);margin-top:3px}
+.watch-options .source-switch{padding:10px 12px;align-items:center;gap:7px}
+.watch-options .source-switch button{border-radius:6px;min-height:35px}
+.watch-options .source-switch button.active{border-color:#ef4444;background:#991b1b}
+.watch-options #source-error{flex:1 0 100%;margin:0;min-height:0}
+.watch-options #source-error:empty{display:none}
+.watch-episode-grid{grid-template-columns:repeat(auto-fill,minmax(42px,1fr));max-height:440px}
+.watch-episode-grid .page-btn{background:#262626;color:#ddd;border:1px solid #363636;font-weight:650}
+.watch-episode-grid .page-btn.active{background:var(--accent);border-color:var(--accent)}
+.watch-episodes-panel .episode-search{flex-wrap:wrap}
+.watch-episodes-panel .episode-search input{min-width:75px}
+.watch-episodes-panel .section-head{padding:15px}
+.watch-episode-info .content-pad{padding:16px}
+.watch-series-panel .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+.watch-series-panel .copy{margin-top:9px}
+@media(min-width:1440px){
+.watch-layout{grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(250px,300px);grid-template-areas:"series player episodes" "series info episodes" "sponsor sponsor sponsor"}
+.watch-series-panel .detail-hero{display:flex;flex-direction:column;padding:14px;gap:12px}
+.watch-series-panel .detail-hero>.poster{width:100%;max-width:180px;align-self:center}
+.watch-series-panel .meta{grid-template-columns:1fr;gap:6px}
+.watch-series-panel .copy{font-size:13px}
+}
+@media(max-width:1000px) and (min-width:761px){.home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1000px){.watch-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"player" "episodes" "info" "series" "sponsor";gap:12px}.watch-episode-grid{max-height:270px}}
+@media(max-width:760px){.watch-layout{gap:10px}.watch-player-panel .watch-title{padding:11px;font-size:16px}.watch-controls{gap:5px;padding:8px}.watch-controls .btn{padding:6px 4px;font-size:11px;min-height:40px}.watch-options{margin:0 8px 8px}.watch-options-heading{padding:9px 10px 0}.watch-options .source-switch{padding:8px 10px}.watch-options .source-switch button{font-size:11px}.watch-episode-grid{max-height:240px;grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}.watch-series-panel .meta{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -257,7 +301,11 @@
 @if($errors->any())<div class="member-notice member-error" role="alert">{{ $errors->first() }}</div>@endif
 @if(count($crumbs)>1)<nav class="breadcrumbs" aria-label="Breadcrumb">@foreach($crumbs as $label=>$url)@if(!$loop->first)<span aria-hidden="true">/</span>@endif @if($loop->last)<span aria-current="page">{{ $label }}</span>@else<a href="{{ $url }}">{{ $label }}</a>@endif @endforeach</nav>@endif
 @yield('hero')
+@if(request()->routeIs('public.episode','public.episode.season'))
+<div class="watch-layout">@yield('content')</div>
+@else
 <div class="layout"><div>@yield('content')</div>@include('site.sidebar')</div>
+@endif
 </main>
 <footer class="footer"><div class="wrap"><div><b style="color:white;font-size:17px">Donghua<span style="color:var(--accent-text)">4All</span></b><p>Discover Chinese animation.</p></div><div><a href="/">Home</a> · <a href="/donghua">Browse</a> · <a href="/schedule">Schedule</a> · <a href="/articles">Articles</a></div></div></footer>
 @include('site.scripts')

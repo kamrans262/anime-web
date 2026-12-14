@@ -35,7 +35,7 @@ const switcher=$('.source-switch');if(switcher){
      if(!source)throw Error();
      player.src=source.embed_url;
      buttons.forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button))});
-     status.textContent='Server selected. If playback fails, try another server.';
+     status.textContent='Server selected.';
    }catch{status.textContent='Could not select this server. Retry or refresh the episode page.'}
    finally{clearTimeout(timer);pending=false;switcher.removeAttribute('aria-busy')}
  }
