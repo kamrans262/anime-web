@@ -32,3 +32,9 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('donghua:import-web-media')->everyFiveSeconds()->withoutOverlapping(5);
 
 \Illuminate\Support\Facades\Schedule::call(fn()=>\App\Services\Catalog\PreparedPoster::prune())->name('donghua:prune-prepared-posters')->everyThirtyMinutes()->withoutOverlapping(5);
+
+Artisan::command('donghua:clean-genres {--apply : Persist the cleanup}', function(){
+    $apply=(bool)$this->option('apply');
+    $result=app(\App\Services\Catalog\CatalogGenreCleanup::class)->run($apply);
+    $this->info(($apply?'Cleanup applied':'Dry run').': '.$result['genres'].' malformed genre(s), '.$result['associations'].' association(s), '.$result['records'].' text record(s).');
+})->purpose('Merge rating-contaminated genres and repair generated descriptions');

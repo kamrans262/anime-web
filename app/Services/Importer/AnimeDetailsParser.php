@@ -45,7 +45,7 @@ final class AnimeDetailsParser
             if($key==='aliases'||$key==='genres') {
                 foreach(preg_split('/[,;|、]+/u',$v) as $part) {
                     $part=trim($part);if(!$part||mb_strlen($part)>($key==='genres'?100:200))continue;
-                    if($key==='aliases')$aliases[mb_strtolower($part)]=$part;else $genres[mb_strtolower($part)]=$part;
+                    if($key==='aliases')$aliases[mb_strtolower($part)]=$part;else { $part=\App\Services\Catalog\GenreNames::name($part);if($part!=='')$genres[mb_strtolower($part)]??=$part; }
                 }
                 return;
             }
@@ -141,7 +141,6 @@ final class AnimeDetailsParser
             $fields['novel_author']=$author[1];
         $facts=[];
         if(isset($fields['release_year']))$facts[]='Release year: '.$fields['release_year'].'.';
-        if(isset($fields['genres']))$facts[]='Genres: '.$fields['genres'].'.';
         if(isset($fields['studio']))$facts[]='Studio: '.$fields['studio'].'.';
         if(isset($fields['protagonist']))$facts[]='The story centers on '.$fields['protagonist'].'.';
         if(isset($fields['novel_author']))$facts[]='Based on a novel by '.$fields['novel_author'].'.';

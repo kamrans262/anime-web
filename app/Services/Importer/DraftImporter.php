@@ -118,11 +118,11 @@ final class DraftImporter
 
     private function applyMetadata(Anime $anime,array $payload): void
     {
-        foreach(['description','poster_url'] as $key) if(!empty($payload[$key])) $anime->{$key}=$payload[$key];
+        foreach(['description','poster_url'] as $key) if(!empty($payload[$key])) $anime->{$key}=$key==='description'?\App\Services\Catalog\GenreNames::cleanDescription($payload[$key]):$payload[$key];
         if(!empty($payload['studio'])) $anime->studio_id=$this->taxonomy(Studio::class,$payload['studio']);
         $anime->save();
         $ids=[];
-        foreach(array_unique($payload['genres']??[]) as $genre) $ids[]=$this->taxonomy(Genre::class,$genre);
+        foreach(\App\Services\Catalog\GenreNames::clean($payload['genres']??[]) as $genre) $ids[]=$this->taxonomy(Genre::class,$genre);
         $anime->genres()->syncWithoutDetaching($ids);
     }
 

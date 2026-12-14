@@ -22,12 +22,14 @@ final class AnimeAutofillController extends Controller
         }
         if(!$provider) throw ValidationException::withMessages(['url'=>'Use a full series URL from one of the four enabled websites.']);
         try {
-            $data=Cache::remember('anime-autofill-v2-'.$provider.'-'.$slug,300,fn()=>$web->details($provider,$slug));
+            $data=Cache::remember('anime-autofill-v3-'.$provider.'-'.$slug,300,fn()=>$web->details($provider,$slug));
         } catch(WebsiteCooldown $e) {
             return response()->json(['message'=>'Website request slot is busy.','retry_in'=>max(5,$interactive->remaining($provider))],409);
         } catch(\RuntimeException $e) {
             return response()->json(['message'=>'Source unavailable or unsupported. Try a different permitted series URL.'],422);
         }
+        if(isset($data['fields']['genres']))$data['fields']['genres']=implode(', ',\App\Services\Catalog\GenreNames::clean(explode(',',$data['fields']['genres'])));
+        if(isset($data['fields']['description']))$data['fields']['description']=\App\Services\Catalog\GenreNames::cleanDescription($data['fields']['description']);
         $title=$data['fields']['title'];
         if(!empty($d['expected_title']) && mb_strtolower(trim($d['expected_title']))!==mb_strtolower(trim($title))) return response()->json(['message'=>'Title does not match. No fields were merged.'],422);
         $token=null;

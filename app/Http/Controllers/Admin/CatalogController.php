@@ -102,6 +102,7 @@ class CatalogController extends Controller
             'catalog_details.duration_minutes'=>['nullable','integer','between:1,999'],
             'catalog_details.episode_count'=>['nullable','integer','between:1,100000']
         ]);
+        foreach(['description','seo_description'] as $key)if(isset($d[$key]))$d[$key]=\App\Services\Catalog\GenreNames::cleanDescription($d[$key]);
         $token=$d['poster_token']??null;
         $name=$d['title'].(!empty($d['release_year'])?'-'.$d['release_year']:'').'-poster';
         if($token && !$r->hasFile('poster_url_file')){

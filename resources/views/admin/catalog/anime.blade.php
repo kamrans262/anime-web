@@ -118,7 +118,7 @@ function merge(){
  const values=pool.filter(d=>d.fields[key]!==undefined&&d.fields[key]!==null&&String(d.fields[key]).trim()!=='');
  if(!values.length){assign(key,'');continue;}
  if(key==='genres'||key==='aliases'){
- const items=new Map();for(const d of values)for(const v of String(d.fields[key]).split(/[,;|]/).map(x=>x.trim()).filter(Boolean)){const id=normalize(v);if(!items.has(id))items.set(id,v);}
+ const items=new Map();for(const d of values)for(const v of String(d.fields[key]).split(/[,;|]/).map(x=>x.trim()).filter(Boolean)){const clean=key==='genres'?v.replace(/\s*(?:10\.0{1,2}|[0-9]\.[0-9]{1,2})(?:\s*\/\s*10)?$/u,'').trim():v;const id=normalize(clean);if(id&&(! (key==='genres')||/\p{L}/u.test(clean))&&!items.has(id))items.set(id,clean);}
  chosen[key]=[...items.values()].join(', ').slice(0,key==='genres'?1000:3000);assign(key,chosen[key]);filled++;continue;
  }
  const groups=new Map();
@@ -142,8 +142,8 @@ function merge(){
  const themes=[...new Set(all.flatMap(d=>d.fields.plot_themes||[]))];
  const people=[...new Set(all.map(d=>d.fields.protagonist).filter(Boolean))],authors=[...new Set(all.map(d=>d.fields.novel_author).filter(Boolean))];
  function refreshDescription(){
- const facts=[chosen.release_year?'First reported release: '+chosen.release_year+'.':'',chosen.genres?'Genres: '+chosen.genres+'.':'',chosen.studio?'Animation studio: '+chosen.studio+'.':'',chosen.network?'Network: '+chosen.network+'.':'',people.length===1?'The story follows '+people[0]+'.':'',authors.length===1?'Based on a novel by '+authors[0]+'.':'',themes.length?'Story elements include '+themes.join(', ')+'.':''].filter(Boolean);
- if(facts.length){const desc=chosen.title+'. '+facts.join(' ');assign('description',desc);assign('seo_title',(chosen.title+' | Donghua4All').slice(0,70));assign('seo_description',desc.slice(0,160));}
+ const facts=[chosen.release_year?'First reported release: '+chosen.release_year+'.':'',chosen.studio?'Animation studio: '+chosen.studio+'.':'',chosen.network?'Network: '+chosen.network+'.':'',people.length===1?'The story follows '+people[0]+'.':'',authors.length===1?'Based on a novel by '+authors[0]+'.':'',themes.length?'Story elements include '+themes.join(', ')+'.':''].filter(Boolean);
+ if(facts.length){const desc=chosen.title+'. '+facts.join(' ');assign('description',desc);assign('seo_title',(chosen.title+' | Donghua4All').slice(0,70));assign('seo_description',(chosen.title+(chosen.genres?' — '+chosen.genres.split(', ').slice(0,3).join(', '):'')+'. '+facts.join(' ')).slice(0,160));}
  }
  refreshDescription();filled++;
  if(data.some(d=>d.duplicates.length))addText(results,'p','Possible duplicate anime already exists in the library.');
