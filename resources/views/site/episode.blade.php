@@ -31,28 +31,48 @@
 </section>
 
 <div class="watch-sponsor">@include('site.advertisement',['placement'=>'episode_below_player'])</div>
-<section class="panel watch-episode-info"><div class="content-pad"><p class="card-sub">Published {{ $episode->published_at->format('M j, Y') }} · {{ $season->title }} · Subtitle language: {{ strtoupper($sources->first()['language']) }}</p>@if($episode->title)<h2>{{ $episode->title }}</h2>@endif @if($episode->description)<p class="copy">{{ $episode->description }}</p>@endif <p><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">About {{ $anime->title }}</a></p></div>@if(auth()->user()?->isMemberActive())<div class="member-panel"><form class="member-inline" method="post" action="{{ route('member.history',$episode->id) }}">@csrf<input type="hidden" name="position_seconds" value="0"><input type="hidden" name="completed" value="1"><button class="btn secondary">✓ Mark as Watched</button><a class="small-link" href="{{ route('member.library',['kind'=>'history']) }}">Watch History</a></form><p class="card-sub">Embedded players may not expose playback progress. Mark the episode after watching.</p></div>@else<div class="member-panel"><a class="small-link" href="{{ route('member.login') }}">Sign in to save watch history</a></div>@endif
+@php
+    $synopsis=trim($season->description ?: $anime->description ?? '');
+    $details=$anime->catalog_details ?? [];
+    $scopeMatches=($details['scope']??'series')==='series'||(int)($details['season_number']??0)===$season->number;
+    $aliasNames=collect(preg_split('/[,;\n|·]+/u',(string)$anime->aliases))->map(fn($name)=>trim($name))->filter()->reject(fn($name)=>in_array(mb_strtolower($name),[mb_strtolower(trim($anime->title)),mb_strtolower(trim((string)$anime->original_title))],true))->unique(fn($name)=>mb_strtolower($name))->values();
+    $recap=trim((string)$episode->description);
+@endphp
+<section class="panel watch-episode-info"><div class="content-pad watch-episode-meta"><p class="card-sub">Published {{ $episode->published_at->format('M j, Y') }}</p>
+@if($episode->title && !in_array(mb_strtolower(trim($episode->title)),[mb_strtolower(trim($heading)),mb_strtolower(trim($anime->title)),mb_strtolower(trim($season->title)),'episode '.$episode->number],true))<h2>{{ $episode->title }}</h2>@endif
+@if($recap!=='' && !in_array(mb_strtolower($recap),[mb_strtolower($synopsis),mb_strtolower(trim((string)$anime->description))],true))<p class="copy">{{ $recap }}</p>@endif
+</div>@if(auth()->user()?->isMemberActive())<div class="member-panel"><form class="member-inline" method="post" action="{{ route('member.history',$episode->id) }}">@csrf<input type="hidden" name="position_seconds" value="0"><input type="hidden" name="completed" value="1"><button class="btn secondary">✓ Mark as Watched</button><a class="small-link" href="{{ route('member.library',['kind'=>'history']) }}">Watch History</a></form><p class="card-sub">Embedded players may not expose playback progress. Mark the episode after watching.</p></div>@else<div class="member-panel"><a class="small-link" href="{{ route('member.login') }}">Sign in to save watch history</a></div>@endif
 </section>
-<section class="panel watch-series-panel"><div class="section-head"><h2>About {{ $anime->title }}</h2><a class="small-link" href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">Series details</a></div>
-<div class="detail-hero">
+<section class="panel watch-series-panel" aria-labelledby="watch-series-name">
+<div class="watch-series-art">
+<a href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}" aria-label="View series details">
 @include('site.poster',['title'=>$anime->title,'image'=>$season->poster_url ?: $anime->poster_url,'posterAlt'=>$season->poster_url ? null : ($anime->catalog_details['poster_alt']??null),'label'=>null,'play'=>false])
-<div>
-@if($anime->original_title)<p class="card-sub">{{ $anime->original_title }}</p>@endif
-@if($anime->aliases)<p class="card-sub">Also known as: {{ $anime->aliases }}</p>@endif
-@if($season->description || $anime->description)<p class="copy">{{ $season->description ?: $anime->description }}</p>@endif
-@php($details=$anime->catalog_details ?? [])
-<div class="meta">
-<span><b>Status:</b> {{ ucfirst($season->status) }}</span>
-<span><b>Type:</b> {{ ucfirst($anime->type) }}</span>
-@if($anime->release_year && (($details['scope']??'series')==='series' || (int)($details['season_number']??0)===$season->number))<span><b>Year:</b> {{ $anime->release_year }}</span>@endif
-@if($anime->studio)<span><b>Studio:</b> {{ $anime->studio->name }}</span>@endif
-@foreach(['network'=>'Network / producer','country'=>'Country','format'=>'Format','language'=>'Language'] as $key=>$label)
-@if(filled($details[$key]??null))<span><b>{{ $label }}:</b> {{ $details[$key] }}</span>@endif
+</a>
+<div class="watch-bookmark">
+@if($memberState!==null)
+<form method="post" action="{{ route('member.bookmark',$anime->id) }}">@csrf<input type="hidden" name="enabled" value="{{ $memberState['bookmarked']?0:1 }}"><button class="btn secondary" type="submit">{{ $memberState['bookmarked']?'♥ Bookmarked':'♡ Bookmark' }}</button></form>
+@else
+<button class="btn secondary" type="button" data-bookmark="{{ $anime->slug }}" data-title="{{ $anime->title }}">♡ Bookmark</button>
+@endif
+</div></div>
+<div class="watch-series-body">
+<h2 id="watch-series-name"><a href="{{ \App\Services\Catalog\PublicUrls::anime($anime) }}">{{ $anime->title }}</a></h2>
+@if($anime->original_title && mb_strtolower(trim($anime->original_title))!==mb_strtolower(trim($anime->title)))<p class="watch-native-title">{{ $anime->original_title }}</p>@endif
+@if($aliasNames->isNotEmpty())<p class="watch-aliases">{{ $aliasNames->implode(' · ') }}</p>@endif
+<div class="watch-series-badges"><span>{{ $details['format']??ucfirst($anime->type) }}</span><span class="watch-status {{ $season->status==='ongoing'?'is-ongoing':'' }}">{{ ucfirst($season->status) }}</span></div>
+@if($synopsis!=='')<details class="watch-synopsis" open><summary>Synopsis</summary><p class="copy">{{ $synopsis }}</p></details>@endif
+<dl class="watch-series-facts">
+@if($anime->genres->isNotEmpty())<div><dt>Genres</dt><dd>@foreach($anime->genres as $g)<a href="{{ route('public.genre',['genre'=>$g->slug],false) }}">{{ $g->name }}</a>@if(!$loop->last), @endif @endforeach</dd></div>@endif
+<div><dt>Episodes</dt><dd>{{ $nearby->count() }} available</dd></div>
+<div><dt>Rating</dt><dd>{{ $ratingSummary['count']?'★ '.number_format($ratingSummary['average'],1).'/5':'Not rated yet' }}</dd></div>
+@if($anime->release_year && $scopeMatches)<div><dt>Year</dt><dd>{{ $anime->release_year }}</dd></div>@endif
+@if($anime->studio)<div><dt>Studio</dt><dd>{{ $anime->studio->name }}</dd></div>@endif
+@foreach(['network'=>'Network / producer','country'=>'Country','language'=>'Language'] as $key=>$label)
+@if(filled($details[$key]??null))<div><dt>{{ $label }}</dt><dd>{{ $details[$key] }}</dd></div>@endif
 @endforeach
-@if(($details['scope']??null)==='season' && (int)($details['season_number']??0)===$season->number && !empty($details['duration_minutes']))<span><b>Season duration:</b> {{ $details['duration_minutes'] }} min</span>@endif
-@if($anime->genres->isNotEmpty())<span><b>Genres:</b> @foreach($anime->genres as $g)<a href="{{ route('public.genre',['genre'=>$g->slug],false) }}">{{ $g->name }}</a>@if(!$loop->last), @endif @endforeach</span>@endif
-</div>
-</div></div></section>
+@if($scopeMatches && !empty($details['duration_minutes']))<div><dt>Duration</dt><dd>{{ $details['duration_minutes'] }} min</dd></div>@endif
+</dl>
+</div></section>
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
  const fullscreen=document.getElementById('watch-fullscreen'),player=document.querySelector('.watch-player-panel .player');

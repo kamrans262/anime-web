@@ -274,8 +274,8 @@
 .watch-episode-info .content-pad{padding:16px}
 .watch-series-panel .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
 .watch-series-panel .copy{margin-top:9px}
-@media(min-width:1440px){
-.watch-layout{grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(250px,300px);grid-template-areas:"series player episodes" "series info episodes" "sponsor sponsor sponsor"}
+@media(min-width:1100px){
+.watch-layout{grid-template-columns:minmax(200px,230px) minmax(0,1fr) minmax(220px,270px);grid-template-areas:"series player episodes" "series info episodes" "sponsor sponsor sponsor"}
 .watch-series-panel .detail-hero{display:flex;flex-direction:column;padding:14px;gap:12px}
 .watch-series-panel .detail-hero>.poster{width:100%;max-width:180px;align-self:center}
 .watch-series-panel .meta{grid-template-columns:1fr;gap:6px}
@@ -284,6 +284,34 @@
 @media(max-width:1000px) and (min-width:761px){.home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1000px){.watch-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"player" "episodes" "info" "series" "sponsor";gap:12px}.watch-episode-grid{max-height:270px}}
 @media(max-width:760px){.watch-layout{gap:10px}.watch-player-panel .watch-title{padding:11px;font-size:16px}.watch-controls{gap:5px;padding:8px}.watch-controls .btn{padding:6px 4px;font-size:11px;min-height:40px}.watch-options{margin:0 8px 8px}.watch-options-heading{padding:9px 10px 0}.watch-options .source-switch{padding:8px 10px}.watch-options .source-switch button{font-size:11px}.watch-episode-grid{max-height:240px;grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}.watch-series-panel .meta{grid-template-columns:1fr}}
+
+/* One compact series card; no repeated details block below the player. */
+.watch-series-panel{background:#181818;overflow:hidden}
+.watch-series-art{position:relative;margin:0;background:#111}
+.watch-series-art>a{display:block}
+.watch-series-art .poster{aspect-ratio:3/4;border-radius:0}
+.watch-series-art .poster:after{background:linear-gradient(transparent,#080808b3)}
+.watch-bookmark{position:absolute;bottom:12px;left:12px;right:12px;z-index:3}
+.watch-bookmark .btn{width:100%;min-height:34px;border-radius:6px;background:#151515d9;border:1px solid #ffffff40}
+.watch-series-body{padding:15px;min-width:0}
+#watch-series-name{font-size:18px;font-weight:750;line-height:1.3;margin:0 0 5px;overflow-wrap:anywhere}
+#watch-series-name a:hover{color:var(--accent-text)}
+.watch-native-title,.watch-aliases{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:4px 0}
+.watch-series-badges{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0}
+.watch-series-badges span{font-size:10px;text-transform:uppercase;font-weight:700;letter-spacing:.3px;padding:4px 7px;background:#303030;border:1px solid #444;border-radius:4px}
+.watch-series-badges .is-ongoing{color:#86efac;background:#173024;border-color:#28583c}
+.watch-synopsis{margin:10px 0 14px}
+.watch-synopsis summary{cursor:pointer;font-weight:700;font-size:12px}
+.watch-synopsis .copy{font-size:12px;line-height:1.65;color:#bfbfbf;margin-top:7px}
+.watch-series-facts{margin:0;border-top:1px solid #303030}
+.watch-series-facts>div{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;border-bottom:1px solid #303030;padding:9px 0;font-size:12px}
+.watch-series-facts>div:last-child{border-bottom:0}
+.watch-series-facts dt{color:var(--muted)}
+.watch-series-facts dd{margin:0;overflow-wrap:anywhere}
+.watch-series-facts dd a:hover{color:var(--accent-text)}
+.watch-episode-info .member-panel{padding-top:0}
+@media(max-width:1099px){.watch-series-panel{display:grid;grid-template-columns:minmax(100px,180px) minmax(0,1fr);align-items:start}.watch-series-art{margin:12px 0 12px 12px;border-radius:6px;overflow:hidden}}
+@media(max-width:760px){.watch-series-panel{grid-template-columns:106px minmax(0,1fr)}.watch-series-body{padding:12px}.watch-series-art{margin:12px 0 12px 10px}.watch-bookmark{left:4px;right:4px;bottom:5px}.watch-bookmark .btn{font-size:10px;padding:5px 3px}#watch-series-name{font-size:16px}.watch-series-facts>div{grid-template-columns:64px minmax(0,1fr)}}
 </style>
 </head>
 <body>

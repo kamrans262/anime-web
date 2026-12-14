@@ -105,6 +105,17 @@ class PublicSeoTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Original series synopsis.')->assertSee('Updated Network')->assertSee('Updated alternative')->assertDontSee('Example Network');
     }
 
+    public function test_watch_series_card_reuses_metadata_without_duplicate_synopsis_or_aliases(): void
+    {
+        [$anime,$season,$episode]=$this->catalog();
+        $anime->update(['original_title'=>'Native Title','aliases'=>'Native Title, Example Donghua, Another Name, Another Name']);
+        $episode->update(['description'=>$season->description,'title'=>$anime->title]);
+        $response=$this->get('/watch/example-donghua-episode-7')->assertOk()->assertSee('id="watch-series-name"',false)->assertSee('Another Name')->assertSee('1 available')->assertSee('Not rated yet')->assertSee('data-bookmark="example-donghua"',false)->assertDontSee('About Example Donghua');
+        $html=$response->getContent();
+        $this->assertSame(1,substr_count($html,'<p class="copy">Original season synopsis.</p>'));
+        $this->assertSame(1,substr_count($html,'<p class="watch-aliases">Another Name</p>'));
+    }
+
     public function test_video_schema_requires_verified_metadata(): void
     {
         [,$season,$episode]=$this->catalog();

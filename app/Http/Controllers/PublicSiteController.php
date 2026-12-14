@@ -146,7 +146,9 @@ class PublicSiteController extends Controller
         if($e->thumbnail_url && $primary['uploaded_on']){
             $schema[]=['@type'=>'VideoObject','name'=>$title,'description'=>$description,'thumbnailUrl'=>[Media::publicUrl($e->thumbnail_url)],'uploadDate'=>$primary['uploaded_on'],'embedUrl'=>$primary['embed_url']];
         }
-        return $this->render($r,'episode',['anime'=>$anime,'season'=>$record,'episode'=>$e,'sources'=>$sources,'prev'=>$prev,'next'=>$next,'nearby'=>$nearby,'heading'=>$title],$this->meta($e,$title,$description,$canonical,$e->thumbnail_url?:$record->poster_url?:$anime->poster_url),$this->baseCrumbs()+[$anime->title=>Url::anime($anime),'Season '.$record->number=>Url::season($record),'Episode '.$episode=>$canonical],$schema);
+        $ratingSummary=\App\Services\Members\Library::ratingSummary($anime->id);
+        $memberState=$r->user()?->isMemberActive() ? \App\Services\Members\Library::animeState($r->user(),$anime->id) : null;
+        return $this->render($r,'episode',['ratingSummary'=>$ratingSummary,'memberState'=>$memberState,'anime'=>$anime,'season'=>$record,'episode'=>$e,'sources'=>$sources,'prev'=>$prev,'next'=>$next,'nearby'=>$nearby,'heading'=>$title],$this->meta($e,$title,$description,$canonical,$e->thumbnail_url?:$record->poster_url?:$anime->poster_url),$this->baseCrumbs()+[$anime->title=>Url::anime($anime),'Season '.$record->number=>Url::season($record),'Episode '.$episode=>$canonical],$schema);
     }
     public function schedule(Request $r)
     {
