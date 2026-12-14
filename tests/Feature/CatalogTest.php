@@ -115,6 +115,35 @@ class CatalogTest extends TestCase
         $this->get('/watch/'.$anime->slug.'-episode-1')->assertOk();
     }
 
+    public function test_publish_all_episodes_of_selected_anime_across_pages_and_seasons(): void
+    {
+        [$anime,$season,$existing]=$this->catalog();
+        $second=$anime->seasons()->create(['number'=>2,'title'=>'Second','is_published'=>false]);
+        for($i=2;$i<=106;$i++){
+            $draft=($i<=55?$season:$second)->episodes()->create(['number'=>$i]);
+            $draft->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xall'.$i,'rights_confirmed'=>true]);
+        }
+        $missing=$second->episodes()->create(['number'=>107]);
+        $scheduled=$second->episodes()->create(['number'=>108,'published_at'=>now()->addDay()]);
+        $scheduled->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xschedule','rights_confirmed'=>true]);
+        $date=$scheduled->published_at->toISOString();
+        $other=Anime::create(['title'=>'Other title','slug'=>'other-title','description'=>'Other synopsis','is_published'=>true]);
+        $otherSeason=$other->seasons()->create(['number'=>1,'title'=>'Other season','is_published'=>true]);
+        $otherEpisode=$otherSeason->episodes()->create(['number'=>1]);
+        $otherEpisode->sources()->create(['provider'=>'dailymotion','source_url'=>'https://www.dailymotion.com/embed/video/xother','rights_confirmed'=>true]);
+        $this->actingAs($this->editor());
+        $this->get(route('admin.episodes.index',['anime_id'=>$anime->id]))->assertOk()->assertSee('Publish all episodes (108)')->assertSee('Filter by anime')->assertDontSee('Other title · Season');
+        $this->post(route('admin.episodes.bulk'),['action'=>'publish','scope'=>'anime','anime_id'=>$anime->id])->assertSessionHasNoErrors()->assertRedirect(route('admin.episodes.index',['page'=>1,'anime_id'=>$anime->id]));
+        $this->assertSame(107,Episode::whereHas('season',fn($q)=>$q->where('anime_id',$anime->id))->where('is_published',true)->count());
+        $this->assertFalse($missing->fresh()->is_published);
+        $this->assertTrue($second->fresh()->is_published);
+        $this->assertSame($date,$scheduled->fresh()->published_at->toISOString());
+        $this->assertFalse($otherEpisode->fresh()->is_published);
+        $this->post(route('admin.episodes.bulk'),['action'=>'publish','anime_id'=>$anime->id,'episodes'=>[$otherEpisode->id]])->assertSessionHasErrors('episodes');
+        $this->post(route('admin.episodes.bulk'),['action'=>'publish','scope'=>'anime'])->assertSessionHasErrors('anime_id');
+        $this->actingAs(User::factory()->create())->post(route('admin.episodes.bulk'),['action'=>'publish','scope'=>'anime','anime_id'=>$anime->id])->assertForbidden();
+    }
+
     public function test_local_poster_can_be_served_without_a_storage_symlink(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');

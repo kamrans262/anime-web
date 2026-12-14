@@ -18,52 +18,70 @@ class CatalogController extends Controller
         $animes=Anime::with('studio')->withCount('seasons')->when($q!=='',fn($b)=>$b->where('title','like','%'.Str::limit($q,100,'').'%'))->latest('id')->paginate(20)->withQueryString();
         return view('admin.catalog.index',compact('animes','q'));
     }
-    public function allEpisodes()
+    public function allEpisodes(Request $r)
     {
-        $episodes=Episode::with('season.anime')->withCount('sources')->latest('id')->paginate(25);
-        return view('admin.catalog.episodes',compact('episodes'));
+        $d=$r->validate(['anime_id'=>['nullable','integer','exists:animes,id']]);
+        $selectedAnime=isset($d['anime_id'])?Anime::findOrFail($d['anime_id']):null;
+        $animes=Anime::whereHas('seasons.episodes')->orderBy('title')->get(['id','title']);
+        $episodes=Episode::with('season.anime')->withCount('sources')
+            ->when($selectedAnime,fn($q)=>$q->whereHas('season',fn($s)=>$s->where('anime_id',$selectedAnime->id)))
+            ->latest('id')->paginate(25)->withQueryString();
+        return view('admin.catalog.episodes',compact('episodes','animes','selectedAnime'));
     }
+
     public function bulkEpisodes(Request $r)
     {
         $d=$r->validate([
             'action'=>['required',Rule::in(['publish','unpublish'])],
-            'episodes'=>['required','array','min:1','max:100'],
+            'scope'=>['nullable',Rule::in(['anime'])],
+            'anime_id'=>['required_if:scope,anime','nullable','integer','exists:animes,id'],
+            'episodes'=>['required_unless:scope,anime','array','min:1','max:100','prohibited_if:scope,anime'],
             'episodes.*'=>['required','integer','distinct','exists:episodes,id'],
-            'season_id'=>['nullable','integer','exists:seasons,id'],
+            'season_id'=>['nullable','integer','exists:seasons,id','prohibited_if:scope,anime'],
             'page'=>['nullable','integer','min:1','max:100000'],
         ]);
+        $allAnime=($d['scope']??null)==='anime';
+        if($allAnime&&$d['action']!=='publish')throw ValidationException::withMessages(['action'=>'Use Publish all episodes for this anime.']);
+        $anime=isset($d['anime_id'])?Anime::findOrFail($d['anime_id']):null;
         $season=isset($d['season_id'])?Season::with('anime')->findOrFail($d['season_id']):null;
         $publish=$d['action']==='publish';
-        [$changed,$unchanged,$skipped,$seasonsPublished]=DB::transaction(function()use($d,$season,$publish){
-            $rows=Episode::whereIn('id',$d['episodes'])->when($season,fn($q)=>$q->where('season_id',$season->id))->orderBy('id')->lockForUpdate()->with(['season.anime','sources'])->get();
-            if($rows->count()!==count($d['episodes']))throw ValidationException::withMessages(['episodes'=>'The selected episodes no longer match this list. Refresh and try again.']);
-            $changed=0;$unchanged=0;$skipped=0;$seasonsPublished=0;
-            foreach($rows as $episode){
-                if($publish){
-                    if(!$episode->season->anime->is_published||!$episode->sources->contains(fn($source)=>$source->rights_confirmed&&VideoProvider::normalize($source->source_url)!==null)){
-                        $skipped++;continue;
+        [$changed,$unchanged,$skipped,$seasonsPublished]=DB::transaction(function()use($d,$season,$anime,$allAnime,$publish){
+            $query=Episode::query()->when(!$allAnime,fn($q)=>$q->whereIn('id',$d['episodes']))
+                ->when($season,fn($q)=>$q->where('season_id',$season->id))
+                ->when($anime,fn($q)=>$q->whereHas('season',fn($s)=>$s->where('anime_id',$anime->id)));
+            // Bound the operation to the matching episodes present when it starts.
+            $maxId=(clone $query)->max('episodes.id');
+            if(!$allAnime&&(clone $query)->count()!==count($d['episodes']))throw ValidationException::withMessages(['episodes'=>'The selected episodes no longer match this list. Refresh and try again.']);
+            $changed=0;$unchanged=0;$skipped=0;$seasonsPublished=0;$parents=[];
+            if($maxId!==null)$query->where('episodes.id','<=',$maxId)->with(['season.anime','sources'])->lockForUpdate()->chunkById(100,function($rows)use($publish,&$changed,&$unchanged,&$skipped,&$seasonsPublished,&$parents){
+                foreach($rows as $episode){
+                    if($publish){
+                        if(!$episode->season->anime->is_published||!$episode->sources->contains(fn($source)=>$source->rights_confirmed&&VideoProvider::normalize($source->source_url)!==null)){
+                            $skipped++;continue;
+                        }
+                        $parent=$parents[$episode->season_id]??=Season::whereKey($episode->season_id)->lockForUpdate()->firstOrFail();
+                        if(!$parent->is_published){
+                            $description=trim($parent->description?:$episode->season->anime->description??'');
+                            if($description===''){$skipped++;continue;}
+                            $parent->update(['description'=>$description,'is_published'=>true]);
+                            $seasonsPublished++;
+                        }
+                        if($episode->is_published&&$episode->published_at){$unchanged++;continue;}
+                        $episode->update(['is_published'=>true,'published_at'=>$episode->published_at??now()]);
+                    }else{
+                        if(!$episode->is_published){$unchanged++;continue;}
+                        $episode->update(['is_published'=>false]);
                     }
-                    $parent=Season::whereKey($episode->season_id)->lockForUpdate()->firstOrFail();
-                    if(!$parent->is_published){
-                        $description=trim($parent->description?:$episode->season->anime->description??'');
-                        if($description===''){$skipped++;continue;}
-                        $parent->update(['description'=>$description,'is_published'=>true]);
-                        $seasonsPublished++;
-                    }
-                    if($episode->is_published&&$episode->published_at){$unchanged++;continue;}
-                    $episode->update(['is_published'=>true,'published_at'=>$episode->published_at??now()]);
-                }else{
-                    if(!$episode->is_published){$unchanged++;continue;}
-                    $episode->update(['is_published'=>false]);
+                    $changed++;
                 }
-                $changed++;
-            }
+            });
             return [$changed,$unchanged,$skipped,$seasonsPublished];
         },3);
-        $message=$changed.' episode(s) '.($publish?'published or scheduled':'unpublished').'. '.$unchanged.' already in the requested state.';
+        $message=($allAnime?$anime->title.': ':'').$changed.' episode(s) '.($publish?'published or scheduled':'unpublished').'. '.$unchanged.' already in the requested state.';
         if($seasonsPublished)$message.=' '.$seasonsPublished.' required season(s) published.';
         if($skipped)$message.=' '.$skipped.' skipped: publish the anime first, provide a season or anime synopsis, and ensure at least one authorized supported video source.';
-        $params=['page'=>$d['page']??1];
+        $params=['page'=>$allAnime?1:($d['page']??1)];
+        if($anime)$params['anime_id']=$anime->id;
         return ($season?redirect()->route('admin.season.show',[$season->anime,$season]+$params):redirect()->route('admin.episodes.index',$params))->with('success',$message);
     }
 
